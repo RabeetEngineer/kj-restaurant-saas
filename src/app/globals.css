@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tenant-primary: #0B2559;
+  --tenant-accent: #059669;
+  --tenant-surface: #F4F8FB;
+}
+
+.font-urdu {
+  font-family: var(--font-urdu), 'Noto Nastaliq Urdu', serif;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
