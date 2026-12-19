@@ -19,7 +19,9 @@ const config: Config = {
       colors: {
         brand: {
           primary: 'var(--tenant-primary, #0B2559)',
+          'on-primary': 'var(--tenant-on-primary, #FFFFFF)',
           accent: 'var(--tenant-accent, #059669)',
+          'on-accent': 'var(--tenant-on-accent, #FFFFFF)',
           surface: 'var(--tenant-surface, #F4F8FB)',
         },
       },

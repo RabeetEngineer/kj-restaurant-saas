@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { CurrencyCode, FeatureFlags, TenantConfig } from '@/features/tenants/types';
+import { createBrowserClient } from '@supabase/ssr';
+import { CurrencyCode, FeatureFlags, MenuThemeId, TenantConfig } from '@/features/tenants/types';
 import { MenuAddon, MenuItem, MenuPortion } from '@/features/menu/types';
 import { FALLBACK_DISH_IMAGE } from '@/features/menu/constants';
 import { Order, OrderItem, OrderStatus } from '@/features/orders/types';
@@ -19,7 +20,14 @@ export interface DbRestaurant {
   tax_rate: number;
   service_charge_rate: number;
   whatsapp_number: string;
-  feature_flags: FeatureFlags;
+  menu_theme?: MenuThemeId | null;
+  enable_table_qr?: boolean | null;
+  enable_pos_kds?: boolean | null;
+  feature_flags: FeatureFlags & {
+    menu_theme?: MenuThemeId;
+    enable_table_qr?: boolean;
+    enable_pos_kds?: boolean;
+  };
   is_active: boolean;
   created_at: string;
 }
@@ -29,7 +37,21 @@ export interface DbStaffUser {
   auth_user_id: string;
   restaurant_id: string;
   full_name: string;
+  email?: string | null;
   role: 'super_admin' | 'owner' | 'cashier' | 'kitchen';
+  is_active?: boolean;
+  created_at: string;
+}
+
+export interface DbOrderPayment {
+  id: string;
+  restaurant_id: string;
+  order_id: string;
+  payment_method: 'Cash' | 'Card' | 'JazzCash / QR' | 'Other';
+  amount: number;
+  currency: CurrencyCode;
+  split_label?: string | null;
+  recorded_by?: string | null;
   created_at: string;
 }
 
@@ -59,7 +81,7 @@ export interface DbMenuItem {
   id: string;
   restaurant_id: string;
   category_id: string | null;
-  category_name?: string | null;
+  categories?: { id?: string; name?: string | null } | null;
   name: string;
   name_urdu: string | null;
   description: string | null;
@@ -88,6 +110,7 @@ export interface DbOrder {
   order_type: string;
   customer_name: string;
   customer_phone: string | null;
+  delivery_address?: string | null;
   status: OrderStatus;
   notes: string | null;
   discount_percent: number;
@@ -115,13 +138,15 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      realtime: {
-        params: {
-          eventsPerSecond: 10,
+  ? typeof window !== 'undefined'
+    ? createBrowserClient(supabaseUrl, supabaseAnonKey)
+    : createClient(supabaseUrl, supabaseAnonKey, {
+        realtime: {
+          params: {
+            eventsPerSecond: 10,
+          },
         },
-      },
-    })
+      })
   : null;
 
 const DEFAULT_FLAGS: FeatureFlags = {
@@ -140,10 +165,35 @@ function initialsFromName(name: string): string {
 }
 
 export function mapDbRestaurantToTenant(row: DbRestaurant): TenantConfig {
+  const rawFlags = row.feature_flags || ({} as DbRestaurant['feature_flags']);
   const flags: FeatureFlags = {
-    ...DEFAULT_FLAGS,
-    ...(row.feature_flags || {}),
+    enable_portions: rawFlags.enable_portions ?? DEFAULT_FLAGS.enable_portions,
+    enable_addons: rawFlags.enable_addons ?? DEFAULT_FLAGS.enable_addons,
+    enable_delivery: rawFlags.enable_delivery ?? DEFAULT_FLAGS.enable_delivery,
+    enable_split_bill: rawFlags.enable_split_bill ?? DEFAULT_FLAGS.enable_split_bill,
+    dual_language_urdu: rawFlags.dual_language_urdu ?? DEFAULT_FLAGS.dual_language_urdu,
   };
+
+  const validThemes: MenuThemeId[] = ['qsr', 'bbq_dark', 'desi_spotlight'];
+  const rawTheme = row.menu_theme || rawFlags.menu_theme || 'qsr';
+  const menuTheme: MenuThemeId = validThemes.includes(rawTheme as MenuThemeId)
+    ? (rawTheme as MenuThemeId)
+    : 'qsr';
+
+  const enableTableQr =
+    typeof row.enable_table_qr === 'boolean'
+      ? row.enable_table_qr
+      : typeof rawFlags.enable_table_qr === 'boolean'
+      ? rawFlags.enable_table_qr
+      : false;
+
+  const enablePosKds =
+    typeof row.enable_pos_kds === 'boolean'
+      ? row.enable_pos_kds
+      : typeof rawFlags.enable_pos_kds === 'boolean'
+      ? rawFlags.enable_pos_kds
+      : false;
+
   return {
     id: row.id,
     slug: row.slug,
@@ -159,6 +209,12 @@ export function mapDbRestaurantToTenant(row: DbRestaurant): TenantConfig {
     whatsapp: row.whatsapp_number || '923116343478',
     logoText: row.logo_text || initialsFromName(row.name),
     logoUrl: row.logo_url || undefined,
+    menuTheme,
+    enableTableQr,
+    enablePosKds,
+    menu_theme: menuTheme,
+    enable_table_qr: enableTableQr,
+    enable_pos_kds: enablePosKds,
     featureFlags: flags,
     isActive: row.is_active !== false,
   };
@@ -183,9 +239,9 @@ export function mapDbMenuItemToMenuItem(
   categoryMap?: Map<string, string>
 ): MenuItem {
   const category =
-    row.category_name ||
+    row.categories?.name ||
     (row.category_id && categoryMap?.get(row.category_id)) ||
-    'Signature Karahi & BBQ';
+    'Main Course';
 
   const { pricePKR, priceAED } = toDualPrices(Number(row.price));
 
@@ -251,6 +307,7 @@ export function mapDbOrderToOrder(row: DbOrder, dbItems: DbOrderItem[]): Order {
       qty: Number(it.quantity) || 1,
       pricePKR,
       priceAED,
+      price: unit,
       selectedPortion: it.selected_portion || undefined,
       selectedAddons: addonLabels.length > 0 ? addonLabels : undefined,
     };
@@ -263,10 +320,12 @@ export function mapDbOrderToOrder(row: DbOrder, dbItems: DbOrderItem[]): Order {
 
   return {
     id: row.order_code || row.id,
+    dbId: row.id,
     table: row.table_label || 'Table 01',
     orderType,
     customerName: row.customer_name || 'Walk-In Guest',
     customerPhone: row.customer_phone || undefined,
+    deliveryAddress: row.delivery_address || undefined,
     status: row.status || 'pending',
     createdAtMinutesAgo: minutesAgo,
     createdAt: createdMs,

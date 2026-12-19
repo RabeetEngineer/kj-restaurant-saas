@@ -1,4 +1,48 @@
-import { TenantConfig } from './types';
+import { MenuThemeId, TenantConfig } from './types';
+
+export interface StorefrontThemeOption {
+  id: MenuThemeId;
+  name: string;
+  subtitle: string;
+  badge: string;
+  bgPreview: string;
+  accentPreview: string;
+  secondaryPreview: string;
+  textPreview: string;
+}
+
+export const STOREFRONT_THEMES: StorefrontThemeOption[] = [
+  {
+    id: 'qsr',
+    name: 'QSR Emerald Fast Food',
+    subtitle: 'Pure White & Emerald Green • BOGO Combo Banner • 2-Col Tactile Stepper Cards',
+    badge: 'Image 1 • Fast Food & Cafes',
+    bgPreview: '#FFFFFF',
+    accentPreview: '#059669',
+    secondaryPreview: '#0F172A',
+    textPreview: '#0F172A',
+  },
+  {
+    id: 'bbq_dark',
+    name: 'Obsidian Live BBQ & Grill',
+    subtitle: 'Deep Obsidian Black & Warm Amber Gold • Glowing Story Categories • Glass Rows',
+    badge: 'Image 2 • Steakhouses & BBQ',
+    bgPreview: '#09090B',
+    accentPreview: '#F59E0B',
+    secondaryPreview: '#18181B',
+    textPreview: '#FFFFFF',
+  },
+  {
+    id: 'desi_spotlight',
+    name: 'Desi Spotlight & Family Hall',
+    subtitle: 'Sunlight White, Royal Coral Red & Deep Indigo • 4.9★ Dish Spotlight • Add-ons Dock',
+    badge: 'Image 3 • Karahi & Fine Desi',
+    bgPreview: '#FFFFFF',
+    accentPreview: '#E11D48',
+    secondaryPreview: '#1E1B4B',
+    textPreview: '#1E1B4B',
+  },
+];
 
 // ============================================================================
 // WHITE-LABEL TENANT CONFIGURATIONS (Live Brand Switcher for Client Demos)
@@ -18,6 +62,12 @@ export const TENANTS: TenantConfig[] = [
     serviceChargeRate: 0,
     whatsapp: '923116343478',
     logoText: 'KJ',
+    menuTheme: 'qsr',
+    enableTableQr: true,
+    enablePosKds: true,
+    menu_theme: 'qsr',
+    enable_table_qr: true,
+    enable_pos_kds: true,
     featureFlags: {
       enable_portions: true,
       enable_addons: true,
@@ -41,6 +91,12 @@ export const TENANTS: TenantConfig[] = [
     serviceChargeRate: 5,
     whatsapp: '923116343478',
     logoText: 'LS',
+    menuTheme: 'bbq_dark',
+    enableTableQr: true,
+    enablePosKds: true,
+    menu_theme: 'bbq_dark',
+    enable_table_qr: true,
+    enable_pos_kds: true,
     featureFlags: {
       enable_portions: true,
       enable_addons: true,
@@ -64,6 +120,12 @@ export const TENANTS: TenantConfig[] = [
     serviceChargeRate: 10,
     whatsapp: '923116343478',
     logoText: 'DS',
+    menuTheme: 'desi_spotlight',
+    enableTableQr: false,
+    enablePosKds: false,
+    menu_theme: 'desi_spotlight',
+    enable_table_qr: false,
+    enable_pos_kds: false,
     featureFlags: {
       enable_portions: true,
       enable_addons: true,

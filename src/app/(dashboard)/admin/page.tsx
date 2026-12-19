@@ -1,6 +1,23 @@
+'use client';
+
 import React from 'react';
-import { UnifiedRestaurantSaaS } from '@/shared/components/ui';
+import { useRouter } from 'next/navigation';
+import { RoleGate } from '@/features/auth';
+import { AdminPanel } from '@/features/admin/AdminPanel';
+import { useTenant } from '@/features/tenants';
 
 export default function OwnerAdminPage() {
-  return <UnifiedRestaurantSaaS initialTab="admin" />;
+  const router = useRouter();
+  const { tenant } = useTenant();
+
+  const handleTestScan = (table: string) => {
+    if (!tenant.slug) return;
+    router.push(`/m/${encodeURIComponent(tenant.slug)}?table=${encodeURIComponent(table)}`);
+  };
+
+  return (
+    <RoleGate allowedRoles={['owner', 'super_admin']}>
+      <AdminPanel onTestScan={handleTestScan} />
+    </RoleGate>
+  );
 }

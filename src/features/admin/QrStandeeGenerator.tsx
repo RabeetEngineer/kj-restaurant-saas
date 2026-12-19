@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Download, Printer, Link2, Smartphone, AlertTriangle } from 'lucide-react';
+import { Download, Printer, Link2, Smartphone, AlertTriangle, QrCode } from 'lucide-react';
 import { useTenant } from '@/features/tenants';
 import type { TenantConfig } from '@/features/tenants';
 import { useMenu } from '@/features/menu';
-import { printHtmlDocument } from '@/shared/lib/print';
+import { getPrintAdapter } from '@/shared/lib/print';
+import { EmptyState } from '@/shared/components/ui/states';
 
 interface QrStandeeGeneratorProps {
   onTestScan: (table: string) => void;
@@ -72,19 +73,29 @@ export function QrStandeeGenerator({ onTestScan }: QrStandeeGeneratorProps) {
   const { tenant, triggerToast } = useTenant();
   const { tables } = useMenu();
 
-  const [table, setTable] = useState<string>(tables[4] ?? tables[0]);
+  const [table, setTable] = useState<string>(tables[4] ?? tables[0] ?? '');
   const [baseUrl, setBaseUrl] = useState<string>('');
   const [qr, setQr] = useState<string>('');
   const [qrError, setQrError] = useState<string>('');
   const [busy, setBusy] = useState<boolean>(false);
+
+  // Keep selected table valid as tables load asynchronously or are added/removed.
+  useEffect(() => {
+    if (tables.length === 0) {
+      if (table !== '') setTable('');
+    } else if (!tables.includes(table)) {
+      setTable(tables[4] ?? tables[0]);
+    }
+  }, [tables, table]);
 
   // Default to the origin the owner is browsing from (editable for production domains).
   useEffect(() => {
     setBaseUrl(window.location.origin);
   }, []);
 
+  const hasTables = tables.length > 0 && table.trim().length > 0;
   const safeBase = baseUrl.trim();
-  const url = safeBase ? buildMenuUrl(safeBase, tenant.slug, table) : '';
+  const url = hasTables && safeBase ? buildMenuUrl(safeBase, tenant.slug, table) : '';
   const isLocal = /^https?:\/\/(localhost|127\.|192\.168\.|10\.)/i.test(safeBase);
 
   useEffect(() => {
@@ -113,7 +124,10 @@ export function QrStandeeGenerator({ onTestScan }: QrStandeeGeneratorProps) {
 
   const printSelected = () => {
     if (!qr) return;
-    printHtmlDocument(buildStandeesHtml(tenant, [{ table, url, qr }]));
+    void getPrintAdapter().printHtml(
+      buildStandeesHtml(tenant, [{ table, url, qr }]),
+      `${tenant.name}-${table}-QR`
+    );
   };
 
   const printAll = async () => {
@@ -126,7 +140,10 @@ export function QrStandeeGenerator({ onTestScan }: QrStandeeGeneratorProps) {
           return { table: t, url: u, qr: await makeQr(u, tenant.primary) };
         })
       );
-      printHtmlDocument(buildStandeesHtml(tenant, cards));
+      void getPrintAdapter().printHtml(
+        buildStandeesHtml(tenant, cards),
+        `${tenant.name}-All-QR-Standees`
+      );
     } catch {
       setQrError('Could not generate the print sheet.');
     } finally {
@@ -143,7 +160,25 @@ export function QrStandeeGenerator({ onTestScan }: QrStandeeGeneratorProps) {
     }
   };
 
-  const fileName = `${tenant.slug}-${table.replace(/\s+/g, '-').toLowerCase()}-qr.png`;
+  const safeTableSlug = (table || 'table-1').replace(/\s+/g, '-').toLowerCase();
+  const fileName = `${tenant.slug || 'menu'}-${safeTableSlug}-qr.png`;
+
+  if (tables.length === 0) {
+    return (
+      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col">
+        <h3 className="text-base font-extrabold text-slate-900">Table QR Standee Generator</h3>
+        <p className="text-xs text-slate-500 mt-0.5 mb-4">
+          Real, scannable QR codes that open this restaurant&apos;s menu pre-set to the table.
+        </p>
+        <EmptyState
+          icon={<QrCode className="w-6 h-6" />}
+          title="No tables configured yet"
+          description="Add your first dining table in Table Management to generate scannable QR standees and printable table cards."
+          className="py-10"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col">

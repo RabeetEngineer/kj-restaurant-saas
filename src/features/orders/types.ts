@@ -6,6 +6,8 @@ export interface OrderItem {
   qty: number;
   pricePKR: number;
   priceAED: number;
+  /** Native-currency unit price from DB when available. */
+  price?: number;
   /** Unique cart/ticket line key (item id + portion + add-ons). Falls back to id. */
   lineKey?: string;
   selectedPortion?: string;
@@ -15,10 +17,13 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
+  /** Underlying PostgreSQL UUID when persisted. */
+  dbId?: string;
   table: string;
   orderType: 'Dine-In' | 'Takeaway' | 'Delivery';
   customerName: string;
   customerPhone?: string;
+  deliveryAddress?: string;
   status: OrderStatus;
   createdAtMinutesAgo: number;
   /** Epoch ms creation time; used by the KDS for live elapsed timers. */

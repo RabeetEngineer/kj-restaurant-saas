@@ -9,7 +9,6 @@ import React, {
   useEffect,
 } from 'react';
 import { MenuItem } from './types';
-import { INITIAL_MENU, CATEGORIES, TABLES } from './constants';
 import { useTenant } from '@/features/tenants';
 import {
   supabase,
@@ -28,13 +27,37 @@ export interface ImportResult {
   skipped: number;
 }
 
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  nameUrdu?: string;
+  sortOrder: number;
+}
+
+export interface TableRecord {
+  id: string;
+  label: string;
+  isActive: boolean;
+}
+
 interface MenuContextValue {
   menu: MenuItem[];
   categories: string[];
+  categoryRecords: CategoryRecord[];
   tables: string[];
+  tableRecords: TableRecord[];
+  isLoading: boolean;
+  error: string | null;
+  refetch: () => void;
   toggleMenuAvailability: (id: string) => void;
   addMenuItem: (item: Omit<MenuItem, 'id'>) => void;
   updateMenuItem: (id: string, partial: Partial<MenuItem>) => void;
+  deleteMenuItem: (id: string) => Promise<void>;
+  addCategory: (name: string, nameUrdu?: string) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  addTable: (label: string) => Promise<void>;
+  deleteTable: (id: string) => Promise<void>;
+  uploadMenuImage: (file: File) => Promise<string | null>;
   setAllAvailability: (available: boolean) => void;
   importMenuItems: (rows: Omit<MenuItem, 'id'>[], mode: ImportMode) => ImportResult;
 }
@@ -49,92 +72,126 @@ function isUuid(id: string): boolean {
 const MenuContext = createContext<MenuContextValue | undefined>(undefined);
 
 export function MenuProvider({ children }: { children: React.ReactNode }) {
-  const [menu, setMenu] = useState<MenuItem[]>(INITIAL_MENU);
-  const [tables, setTables] = useState<string[]>(TABLES);
-  const { tenant, triggerToast } = useTenant();
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [categoryRecords, setCategoryRecords] = useState<CategoryRecord[]>([]);
+  const [tableRecords, setTableRecords] = useState<TableRecord[]>([]);
+  const [tables, setTables] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadedTenantId, setLoadedTenantId] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState<number>(0);
 
-  // Load menu & tables from Supabase PostgreSQL + subscribe to Realtime changes
+  const { tenant, isLoading: tenantLoading, triggerToast } = useTenant();
+
+  const refetch = useCallback(() => setReloadTick((n) => n + 1), []);
+
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (tenantLoading) {
+      setIsLoading(true);
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setIsLoading(false);
+      setError('Database connection is not configured.');
+      setMenu([]);
+      setTables([]);
+      return;
+    }
+
+    if (!isUuid(tenant.id)) {
+      setIsLoading(false);
+      setMenu([]);
+      setTables([]);
+      setCategoryRecords([]);
+      setTableRecords([]);
+      return;
+    }
+
     const client = supabase;
     let cancelled = false;
     const categoryMap = new Map<string, string>();
 
     const loadMenuAndTables = async () => {
+      setIsLoading(true);
+      setError(null);
       try {
-        // 1. Categories
-        const catQuery = client
-          .from('categories')
-          .select('*')
-          .order('sort_order', { ascending: true });
-        if (isUuid(tenant.id)) {
-          catQuery.eq('restaurant_id', tenant.id);
-        }
-        const { data: catData } = await catQuery;
-        if (Array.isArray(catData)) {
-          (catData as DbCategory[]).forEach((c) => categoryMap.set(c.id, c.name));
-        }
+        const [catRes, itemRes, tblRes] = await Promise.all([
+          client
+            .from('categories')
+            .select('id, restaurant_id, name, name_urdu, sort_order')
+            .eq('restaurant_id', tenant.id)
+            .order('sort_order', { ascending: true }),
+          client
+            .from('menu_items')
+            .select(
+              'id, restaurant_id, category_id, name, name_urdu, description, price, portions, addons, prep_time, spice_level, image_url, is_popular, is_available, categories(id, name)'
+            )
+            .eq('restaurant_id', tenant.id)
+            .order('name', { ascending: true }),
+          client
+            .from('restaurant_tables')
+            .select('id, restaurant_id, table_label, is_active')
+            .eq('restaurant_id', tenant.id)
+            .eq('is_active', true),
+        ]);
 
-        // 2. Menu Items
-        const itemQuery = client.from('menu_items').select('*');
-        if (isUuid(tenant.id)) {
-          itemQuery.eq('restaurant_id', tenant.id);
-        }
-        const { data: itemData, error: itemError } = await itemQuery;
+        if (cancelled) return;
+        if (catRes.error) throw catRes.error;
+        if (itemRes.error) throw itemRes.error;
+        if (tblRes.error) throw tblRes.error;
 
+        const cats = (catRes.data || []) as DbCategory[];
+        cats.forEach((c) => categoryMap.set(c.id, c.name));
+        setCategoryRecords(
+          cats.map((c) => ({
+            id: c.id,
+            name: c.name,
+            nameUrdu: c.name_urdu || undefined,
+            sortOrder: c.sort_order,
+          }))
+        );
+
+        const mapped = ((itemRes.data || []) as DbMenuItem[]).map((row) =>
+          mapDbMenuItemToMenuItem(row, categoryMap)
+        );
+        setMenu(mapped);
+
+        const tblRows = (tblRes.data || []) as DbRestaurantTable[];
+        setTableRecords(
+          tblRows.map((t) => ({ id: t.id, label: t.table_label, isActive: t.is_active }))
+        );
+        const labels = tblRows.map((t) => t.table_label);
+        setTables(labels.length > 0 && !labels.includes('Takeaway') ? [...labels, 'Takeaway'] : labels);
+        setLoadedTenantId(tenant.id);
+        setIsLoading(false);
+      } catch (err) {
         if (!cancelled) {
-          if (!itemError && Array.isArray(itemData) && itemData.length > 0) {
-            const mapped = (itemData as DbMenuItem[]).map((row) =>
-              mapDbMenuItemToMenuItem(row, categoryMap)
-            );
-            setMenu(mapped);
-          } else {
-            // Automatic fallback to demo menu if table is empty
-            setMenu(INITIAL_MENU);
-          }
-        }
-
-        // 3. Restaurant Tables
-        const tblQuery = client
-          .from('restaurant_tables')
-          .select('*')
-          .eq('is_active', true);
-        if (isUuid(tenant.id)) {
-          tblQuery.eq('restaurant_id', tenant.id);
-        }
-        const { data: tblData, error: tblError } = await tblQuery;
-
-        if (!cancelled) {
-          if (!tblError && Array.isArray(tblData) && tblData.length > 0) {
-            const labels = (tblData as DbRestaurantTable[]).map((t) => t.table_label);
-            setTables(labels.includes('Takeaway') ? labels : [...labels, 'Takeaway']);
-          } else {
-            setTables(TABLES);
-          }
-        }
-      } catch {
-        // Automatic fallback to demo mode on network/schema error
-        if (!cancelled) {
-          setMenu(INITIAL_MENU);
-          setTables(TABLES);
+          setError(err instanceof Error ? err.message : 'Failed to load menu catalog.');
+          setMenu([]);
+          setTables([]);
+          setLoadedTenantId(tenant.id);
+          setIsLoading(false);
         }
       }
     };
 
     void loadMenuAndTables();
 
-    // Realtime subscription on menu_items so "Sold Out" toggles sync instantly
     const channel = client
       .channel(`realtime-menu-${tenant.id}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'menu_items' },
+        {
+          event: '*',
+          schema: 'public',
+          table: 'menu_items',
+          filter: `restaurant_id=eq.${tenant.id}`,
+        },
         (payload) => {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
             const row = payload.new as DbMenuItem;
-            if (isUuid(tenant.id) && row.restaurant_id && row.restaurant_id !== tenant.id) {
-              return;
-            }
+            if (row.restaurant_id && row.restaurant_id !== tenant.id) return;
             const mapped = mapDbMenuItemToMenuItem(row, categoryMap);
             setMenu((prev) => {
               const exists = prev.some((m) => m.id === mapped.id);
@@ -156,7 +213,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       void client.removeChannel(channel);
     };
-  }, [tenant.id]);
+  }, [tenant.id, tenantLoading, reloadTick]);
 
   const toggleMenuAvailability = useCallback(
     (id: string) => {
@@ -168,36 +225,77 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
             nextState ? 'Item Back in Stock' : 'Item Marked Sold Out',
             `${m.name} updated live on Customer QR Menu.`
           );
-          if (supabase && isUuid(id)) {
+          if (supabase && isUuid(id) && isUuid(tenant.id)) {
             void supabase
               .from('menu_items')
               .update({ is_available: nextState })
-              .eq('id', id);
+              .eq('id', id)
+              .eq('restaurant_id', tenant.id);
           }
           return { ...m, available: nextState };
         })
       );
     },
-    [triggerToast]
+    [tenant.id, triggerToast]
+  );
+
+  const ensureCategoryId = useCallback(
+    async (categoryName: string): Promise<string | null> => {
+      const clean = categoryName.trim();
+      if (!clean || !supabase || !isUuid(tenant.id)) return null;
+
+      const existing = categoryRecords.find(
+        (c) => c.name.trim().toLowerCase() === clean.toLowerCase()
+      );
+      if (existing) return existing.id;
+
+      const { data, error: insErr } = await supabase
+        .from('categories')
+        .insert({
+          restaurant_id: tenant.id,
+          name: clean,
+          name_urdu: null,
+          sort_order: categoryRecords.length + 1,
+        })
+        .select('id, restaurant_id, name, name_urdu, sort_order')
+        .single();
+
+      if (insErr || !data) return null;
+      const c = data as DbCategory;
+      setCategoryRecords((prev) =>
+        prev.some((x) => x.id === c.id)
+          ? prev
+          : [
+              ...prev,
+              {
+                id: c.id,
+                name: c.name,
+                nameUrdu: c.name_urdu || undefined,
+                sortOrder: c.sort_order,
+              },
+            ]
+      );
+      return c.id;
+    },
+    [tenant.id, categoryRecords]
   );
 
   const addMenuItem = useCallback(
     (item: Omit<MenuItem, 'id'>) => {
       const tempId = `m${Date.now()}`;
-      const newItem: MenuItem = {
-        ...item,
-        id: tempId,
-      };
+      const newItem: MenuItem = { ...item, id: tempId };
       setMenu((prev) => [newItem, ...prev]);
-      triggerToast('New Dish Added', `${item.name} is now live on the QR Menu.`);
 
       if (supabase && isUuid(tenant.id)) {
+        const client = supabase;
         void (async () => {
           try {
-            const { data, error } = await supabase
+            const categoryId = await ensureCategoryId(item.category);
+            const { data, error: insErr } = await client
               .from('menu_items')
               .insert({
                 restaurant_id: tenant.id,
+                category_id: categoryId,
                 name: item.name,
                 name_urdu: item.nameUrdu || null,
                 description: item.description,
@@ -210,38 +308,208 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
                 is_popular: item.popular,
                 is_available: item.available,
               })
-              .select('*')
+              .select(
+                'id, restaurant_id, category_id, name, name_urdu, description, price, portions, addons, prep_time, spice_level, image_url, is_popular, is_available'
+              )
               .single();
-            if (!error && data) {
-              const dbRow = data as DbMenuItem;
-              setMenu((prev) =>
-                prev.map((m) => (m.id === tempId ? { ...m, id: dbRow.id } : m))
+            if (insErr || !data) {
+              setMenu((prev) => prev.filter((m) => m.id !== tempId));
+              triggerToast(
+                'Could Not Save Dish',
+                insErr?.message || 'Permission denied or invalid dish data.',
+                'error'
               );
+              return;
             }
-          } catch {
-            // keep local item
+            const dbRow = data as DbMenuItem;
+            setMenu((prev) =>
+              prev.map((m) => (m.id === tempId ? { ...m, id: dbRow.id } : m))
+            );
+            triggerToast('New Dish Added', `${item.name} is now live on the QR Menu.`);
+          } catch (err) {
+            setMenu((prev) => prev.filter((m) => m.id !== tempId));
+            triggerToast(
+              'Could Not Save Dish',
+              err instanceof Error ? err.message : 'Network error saving dish.',
+              'error'
+            );
+          }
+        })();
+      } else {
+        triggerToast('New Dish Added', `${item.name} added.`);
+      }
+    },
+    [tenant.id, ensureCategoryId, triggerToast]
+  );
+
+  const updateMenuItem = useCallback(
+    (id: string, partial: Partial<MenuItem>) => {
+      setMenu((prev) => prev.map((m) => (m.id === id ? { ...m, ...partial } : m)));
+      if (supabase && isUuid(id) && isUuid(tenant.id)) {
+        const client = supabase;
+        void (async () => {
+          const dbPatch: Record<string, unknown> = {};
+          if (partial.name !== undefined) dbPatch.name = partial.name;
+          if (partial.nameUrdu !== undefined) dbPatch.name_urdu = partial.nameUrdu || null;
+          if (partial.category !== undefined) {
+            const categoryId = await ensureCategoryId(partial.category);
+            if (categoryId) dbPatch.category_id = categoryId;
+          }
+          if (partial.description !== undefined) dbPatch.description = partial.description;
+          if (partial.pricePKR !== undefined) dbPatch.price = partial.pricePKR;
+          if (partial.available !== undefined) dbPatch.is_available = partial.available;
+          if (partial.prepTime !== undefined) dbPatch.prep_time = partial.prepTime;
+          if (partial.spice !== undefined) dbPatch.spice_level = partial.spice;
+          if (partial.image !== undefined) dbPatch.image_url = partial.image;
+          if (partial.portions !== undefined) dbPatch.portions = partial.portions;
+          if (partial.addons !== undefined) dbPatch.addons = partial.addons;
+          if (Object.keys(dbPatch).length > 0) {
+            const { error: updErr } = await client
+              .from('menu_items')
+              .update(dbPatch)
+              .eq('id', id)
+              .eq('restaurant_id', tenant.id);
+            if (updErr) {
+              triggerToast('Update Failed', updErr.message, 'error');
+            }
           }
         })();
       }
     },
+    [tenant.id, ensureCategoryId, triggerToast]
+  );
+
+  const deleteMenuItem = useCallback(
+    async (id: string) => {
+      const prevMenu = menu;
+      setMenu((prev) => prev.filter((m) => m.id !== id));
+      if (supabase && isUuid(id) && isUuid(tenant.id)) {
+        const { error: delErr } = await supabase
+          .from('menu_items')
+          .delete()
+          .eq('id', id)
+          .eq('restaurant_id', tenant.id);
+        if (delErr) {
+          setMenu(prevMenu);
+          triggerToast('Delete Failed', delErr.message, 'error');
+          return;
+        }
+      }
+      triggerToast('Dish Deleted', 'Removed from menu.');
+    },
+    [menu, tenant.id, triggerToast]
+  );
+
+  const addCategory = useCallback(
+    async (name: string, nameUrdu?: string) => {
+      const clean = name.trim();
+      if (!clean || !supabase || !isUuid(tenant.id)) return;
+      const { data, error: insErr } = await supabase
+        .from('categories')
+        .insert({
+          restaurant_id: tenant.id,
+          name: clean,
+          name_urdu: nameUrdu?.trim() || null,
+          sort_order: categoryRecords.length + 1,
+        })
+        .select('*')
+        .single();
+      if (insErr) {
+        triggerToast('Category Error', insErr.message, 'error');
+        return;
+      }
+      const c = data as DbCategory;
+      setCategoryRecords((prev) => [
+        ...prev,
+        { id: c.id, name: c.name, nameUrdu: c.name_urdu || undefined, sortOrder: c.sort_order },
+      ]);
+      triggerToast('Category Added', clean);
+    },
+    [tenant.id, categoryRecords.length, triggerToast]
+  );
+
+  const deleteCategory = useCallback(
+    async (id: string) => {
+      if (!supabase || !isUuid(id) || !isUuid(tenant.id)) return;
+      const prev = categoryRecords;
+      setCategoryRecords((list) => list.filter((c) => c.id !== id));
+      const { error: delErr } = await supabase
+        .from('categories')
+        .delete()
+        .eq('id', id)
+        .eq('restaurant_id', tenant.id);
+      if (delErr) {
+        setCategoryRecords(prev);
+        triggerToast('Delete Category Failed', delErr.message, 'error');
+        return;
+      }
+      triggerToast('Category Deleted', 'Category removed.');
+    },
+    [categoryRecords, tenant.id, triggerToast]
+  );
+
+  const addTable = useCallback(
+    async (label: string) => {
+      const clean = label.trim();
+      if (!clean || !supabase || !isUuid(tenant.id)) return;
+      const { data, error: insErr } = await supabase
+        .from('restaurant_tables')
+        .insert({ restaurant_id: tenant.id, table_label: clean, is_active: true })
+        .select('*')
+        .single();
+      if (insErr) {
+        triggerToast('Table Error', insErr.message, 'error');
+        return;
+      }
+      const t = data as DbRestaurantTable;
+      setTableRecords((prev) => [...prev, { id: t.id, label: t.table_label, isActive: t.is_active }]);
+      setTables((prev) => (prev.includes(t.table_label) ? prev : [...prev.filter((x) => x !== 'Takeaway'), t.table_label, 'Takeaway']));
+      triggerToast('Table Added', clean);
+    },
     [tenant.id, triggerToast]
   );
 
-  const updateMenuItem = useCallback((id: string, partial: Partial<MenuItem>) => {
-    setMenu((prev) => prev.map((m) => (m.id === id ? { ...m, ...partial } : m)));
-    if (supabase && isUuid(id)) {
-      const dbPatch: Record<string, unknown> = {};
-      if (partial.name !== undefined) dbPatch.name = partial.name;
-      if (partial.description !== undefined) dbPatch.description = partial.description;
-      if (partial.pricePKR !== undefined) dbPatch.price = partial.pricePKR;
-      if (partial.available !== undefined) dbPatch.is_available = partial.available;
-      if (partial.prepTime !== undefined) dbPatch.prep_time = partial.prepTime;
-      if (partial.spice !== undefined) dbPatch.spice_level = partial.spice;
-      if (Object.keys(dbPatch).length > 0) {
-        void supabase.from('menu_items').update(dbPatch).eq('id', id);
+  const deleteTable = useCallback(
+    async (id: string) => {
+      if (!supabase || !isUuid(id) || !isUuid(tenant.id)) return;
+      const target = tableRecords.find((t) => t.id === id);
+      const prevRecords = tableRecords;
+      setTableRecords((list) => list.filter((t) => t.id !== id));
+      const { error: delErr } = await supabase
+        .from('restaurant_tables')
+        .delete()
+        .eq('id', id)
+        .eq('restaurant_id', tenant.id);
+      if (delErr) {
+        setTableRecords(prevRecords);
+        triggerToast('Delete Table Failed', delErr.message, 'error');
+        return;
       }
-    }
-  }, []);
+      if (target) {
+        setTables((prev) => prev.filter((lbl) => lbl !== target.label));
+      }
+      triggerToast('Table Removed', target?.label || 'Table deleted.');
+    },
+    [tableRecords, tenant.id, triggerToast]
+  );
+
+  const uploadMenuImage = useCallback(
+    async (file: File): Promise<string | null> => {
+      if (!supabase || !isUuid(tenant.id)) return null;
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const path = `${tenant.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('menu-images')
+        .upload(path, file, { upsert: false, contentType: file.type });
+      if (upErr) {
+        triggerToast('Image Upload Failed', upErr.message, 'error');
+        return null;
+      }
+      const { data } = supabase.storage.from('menu-images').getPublicUrl(path);
+      return data.publicUrl;
+    },
+    [tenant.id, triggerToast]
+  );
 
   const setAllAvailability = useCallback(
     (available: boolean) => {
@@ -282,7 +550,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
               spice: row.spice,
             };
             result.updated += 1;
-            if (supabase && isUuid(next[at].id)) {
+            if (supabase && isUuid(next[at].id) && isUuid(tenant.id)) {
               void supabase
                 .from('menu_items')
                 .update({
@@ -291,7 +559,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
                   prep_time: row.prepTime,
                   spice_level: row.spice,
                 })
-                .eq('id', next[at].id);
+                .eq('id', next[at].id)
+                .eq('restaurant_id', tenant.id);
             }
           } else {
             result.skipped += 1;
@@ -306,21 +575,35 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       setMenu([...created, ...next]);
 
       if (supabase && isUuid(tenant.id) && created.length > 0) {
-        void supabase.from('menu_items').insert(
-          created.map((item) => ({
-            restaurant_id: tenant.id,
-            name: item.name,
-            description: item.description,
-            price: item.pricePKR,
-            portions: item.portions || [],
-            addons: item.addons || [],
-            prep_time: item.prepTime,
-            spice_level: item.spice,
-            image_url: item.image,
-            is_popular: item.popular,
-            is_available: item.available,
-          }))
-        );
+        const client = supabase;
+        void (async () => {
+          const catIdMap = new Map<string, string | null>();
+          for (const item of created) {
+            const key = item.category.trim().toLowerCase();
+            if (!catIdMap.has(key)) {
+              catIdMap.set(key, await ensureCategoryId(item.category));
+            }
+          }
+          const { error: impErr } = await client.from('menu_items').insert(
+            created.map((item) => ({
+              restaurant_id: tenant.id,
+              category_id: catIdMap.get(item.category.trim().toLowerCase()) ?? null,
+              name: item.name,
+              description: item.description,
+              price: item.pricePKR,
+              portions: item.portions || [],
+              addons: item.addons || [],
+              prep_time: item.prepTime,
+              spice_level: item.spice,
+              image_url: item.image,
+              is_popular: item.popular,
+              is_available: item.available,
+            }))
+          );
+          if (impErr) {
+            triggerToast('Import Sync Failed', impErr.message, 'error');
+          }
+        })();
       }
 
       triggerToast(
@@ -329,34 +612,59 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       );
       return result;
     },
-    [menu, tenant.id, triggerToast]
+    [menu, tenant.id, ensureCategoryId, triggerToast]
   );
 
   const categories = useMemo(() => {
-    const present = new Set(menu.map((m) => m.category));
-    const known = CATEGORIES.filter((c) => c !== 'All' && present.has(c));
-    const extra = Array.from(present).filter((c) => !CATEGORIES.includes(c));
-    return ['All', ...known, ...extra];
-  }, [menu]);
+    const present = new Set([
+      ...categoryRecords.map((c) => c.name),
+      ...menu.map((m) => m.category),
+    ]);
+    return ['All', ...Array.from(present)];
+  }, [categoryRecords, menu]);
+
+  const effectiveIsLoading = isLoading || (isUuid(tenant.id) && loadedTenantId !== tenant.id);
 
   const value = useMemo<MenuContextValue>(
     () => ({
       menu,
       categories,
+      categoryRecords,
       tables,
+      tableRecords,
+      isLoading: effectiveIsLoading,
+      error,
+      refetch,
       toggleMenuAvailability,
       addMenuItem,
       updateMenuItem,
+      deleteMenuItem,
+      addCategory,
+      deleteCategory,
+      addTable,
+      deleteTable,
+      uploadMenuImage,
       setAllAvailability,
       importMenuItems,
     }),
     [
       menu,
       categories,
+      categoryRecords,
       tables,
+      tableRecords,
+      effectiveIsLoading,
+      error,
+      refetch,
       toggleMenuAvailability,
       addMenuItem,
       updateMenuItem,
+      deleteMenuItem,
+      addCategory,
+      deleteCategory,
+      addTable,
+      deleteTable,
+      uploadMenuImage,
       setAllAvailability,
       importMenuItems,
     ]

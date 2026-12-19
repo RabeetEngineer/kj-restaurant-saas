@@ -1,8 +1,8 @@
 /** @type {import('next').NextConfig} */
-const isProdBuild = process.env.NODE_ENV === 'production';
+const buildTarget = process.env.BUILD_TARGET === 'android' ? 'android' : 'web';
 
 const nextConfig = {
-  ...(isProdBuild ? { output: 'export' } : {}),
+  ...(buildTarget === 'android' ? { output: 'export' } : {}),
   images: {
     unoptimized: true,
     remotePatterns: [

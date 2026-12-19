@@ -15,28 +15,28 @@ import {
   X,
 } from 'lucide-react';
 import { useTenant } from '@/features/tenants';
-import { INITIAL_ORDERS } from './constants';
 import { useOrders } from './OrdersContext';
 import { Order, OrderStatus } from './types';
 import { getOrderAgeMinutes } from './utils';
 import { playLateWarning, playNewTicketChime, unlockAlertAudio } from './alerts';
+import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
 
-/** Tickets older than this (and not yet ready) are flagged LATE. */
 const LATE_AFTER_MINUTES = 15;
 const FLASH_MS = 12000;
 const BANNER_MS = 9000;
-
-/**
- * Ticket ids the KDS has already announced. Module-level so alerts are not
- * replayed when staff switch tabs; seeded with the demo tickets.
- */
-const announcedOrderIds = new Set<string>(INITIAL_ORDERS.map((o) => o.id));
+const UNDO_MS = 5000;
 
 type KdsFilter = 'all' | 'pending' | 'preparing' | 'ready';
 
+interface UndoAction {
+  orderId: string;
+  previousStatus: OrderStatus;
+  nextStatus: OrderStatus;
+}
+
 export function KitchenDisplay() {
   const { tenant } = useTenant();
-  const { orders, advanceOrderStatus } = useOrders();
+  const { orders, isLoading, error, refetch, advanceOrderStatus } = useOrders();
 
   const [filter, setFilter] = useState<KdsFilter>('all');
   const [now, setNow] = useState<number | null>(null);
@@ -45,13 +45,25 @@ export function KitchenDisplay() {
   const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
   const [banner, setBanner] = useState<string | null>(null);
   const [showServed, setShowServed] = useState<boolean>(false);
+  const [undoAction, setUndoAction] = useState<UndoAction | null>(null);
 
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
   const timers = useRef<number[]>([]);
+  const undoTimer = useRef<number | null>(null);
+  const announcedIdsRef = useRef<Set<string>>(new Set());
   const lateAnnounced = useRef<Set<string>>(new Set());
+  const initialSyncedTenant = useRef<string>('');
 
-  // Live clock for elapsed timers (client-only to avoid hydration drift).
+  // Reset per-tenant KDS tracking when restaurant switches
+  useEffect(() => {
+    if (initialSyncedTenant.current !== tenant.id) {
+      initialSyncedTenant.current = tenant.id;
+      announcedIdsRef.current = new Set(orders.map((o) => o.id));
+      lateAnnounced.current = new Set();
+    }
+  }, [tenant.id, orders]);
+
   useEffect(() => {
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 15000);
@@ -62,6 +74,7 @@ export function KitchenDisplay() {
     () => () => {
       timers.current.forEach((t) => window.clearTimeout(t));
       timers.current = [];
+      if (undoTimer.current) window.clearTimeout(undoTimer.current);
     },
     []
   );
@@ -73,9 +86,10 @@ export function KitchenDisplay() {
 
   // Visual + sound alert whenever a brand-new ticket lands on the board.
   useEffect(() => {
-    const fresh = orders.filter((o) => !announcedOrderIds.has(o.id));
+    if (isLoading) return;
+    const fresh = orders.filter((o) => !announcedIdsRef.current.has(o.id));
     if (fresh.length === 0) return;
-    fresh.forEach((o) => announcedOrderIds.add(o.id));
+    fresh.forEach((o) => announcedIdsRef.current.add(o.id));
 
     const pending = fresh.filter((o) => o.status === 'pending');
     if (pending.length === 0) return;
@@ -99,9 +113,8 @@ export function KitchenDisplay() {
       }, FLASH_MS),
       window.setTimeout(() => setBanner(null), BANNER_MS)
     );
-  }, [orders, chime]);
+  }, [orders, isLoading, chime]);
 
-  // Warn once when a ticket crosses the "late" threshold.
   useEffect(() => {
     if (now === null) return;
     const newlyLate = orders.filter(
@@ -115,6 +128,26 @@ export function KitchenDisplay() {
     chime(playLateWarning);
   }, [now, orders, chime]);
 
+  const handleAdvanceWithUndo = (order: Order, nextStatus: OrderStatus) => {
+    advanceOrderStatus(order.id, nextStatus);
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    setUndoAction({
+      orderId: order.id,
+      previousStatus: order.status,
+      nextStatus,
+    });
+    undoTimer.current = window.setTimeout(() => {
+      setUndoAction(null);
+    }, UNDO_MS);
+  };
+
+  const handleUndo = () => {
+    if (!undoAction) return;
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    advanceOrderStatus(undoAction.orderId, undoAction.previousStatus);
+    setUndoAction(null);
+  };
+
   const toggleSound = () => {
     if (soundOn) {
       setSoundOn(false);
@@ -124,7 +157,7 @@ export function KitchenDisplay() {
     const ok = unlockAlertAudio();
     setSoundOn(true);
     setSoundBlocked(!ok);
-    if (ok) playNewTicketChime(); // audible confirmation (and primes the context)
+    if (ok) playNewTicketChime();
   };
 
   const isLate = (o: Order) =>
@@ -139,7 +172,7 @@ export function KitchenDisplay() {
           const ra = a.status === 'ready' ? 1 : 0;
           const rb = b.status === 'ready' ? 1 : 0;
           if (ra !== rb) return ra - rb;
-          return (a.createdAt ?? 0) - (b.createdAt ?? 0); // oldest first (FIFO)
+          return (a.createdAt ?? 0) - (b.createdAt ?? 0);
         }),
     [orders]
   );
@@ -170,13 +203,29 @@ export function KitchenDisplay() {
   const styleFor = (status: OrderStatus) => {
     switch (status) {
       case 'pending':
-        return { badge: 'bg-amber-100 text-amber-800 border-amber-300', header: '#D97706', label: 'NEW TICKET' };
+        return {
+          badge: 'bg-amber-100 text-amber-800 border-amber-300',
+          header: '#D97706',
+          label: 'NEW TICKET',
+        };
       case 'preparing':
-        return { badge: 'bg-sky-100 text-sky-800 border-sky-300', header: tenant.primary, label: 'COOKING' };
+        return {
+          badge: 'bg-sky-100 text-sky-800 border-sky-300',
+          header: tenant.primary,
+          label: 'COOKING',
+        };
       case 'ready':
-        return { badge: 'bg-emerald-100 text-emerald-800 border-emerald-300', header: tenant.accent, label: 'READY TO SERVE' };
+        return {
+          badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+          header: tenant.accent,
+          label: 'READY TO SERVE',
+        };
       default:
-        return { badge: 'bg-slate-100 text-slate-700 border-slate-300', header: tenant.primary, label: 'SERVED' };
+        return {
+          badge: 'bg-slate-100 text-slate-700 border-slate-300',
+          header: tenant.primary,
+          label: 'SERVED',
+        };
     }
   };
 
@@ -187,9 +236,16 @@ export function KitchenDisplay() {
     { id: 'ready', label: 'Ready', count: counts.ready },
   ];
 
+  if (isLoading) {
+    return <SkeletonState variant="tickets" count={3} />;
+  }
+
+  if (error) {
+    return <ErrorState message={error} onRetry={refetch} />;
+  }
+
   return (
     <div className="space-y-5">
-      {/* New-ticket banner */}
       {banner && (
         <div
           role="alert"
@@ -198,25 +254,34 @@ export function KitchenDisplay() {
           <span className="flex items-center gap-2 text-sm font-extrabold">
             <BellRing className="w-5 h-5" /> {banner}
           </span>
-          <button onClick={() => setBanner(null)} aria-label="Dismiss alert" className="p-1 rounded-lg hover:bg-white/20">
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss alert"
+            className="w-9 h-9 rounded-lg hover:bg-white/20 flex items-center justify-center"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Header & controls */}
       <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm"
-              style={{ backgroundColor: tenant.primary }}
+              className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm"
+              style={{
+                backgroundColor: 'var(--tenant-primary, #0B2559)',
+                color: 'var(--tenant-on-primary, #FFFFFF)',
+              }}
             >
               <ChefHat className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-extrabold text-slate-900">Live Kitchen Display (KDS)</h2>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Live Kitchen Display (KDS)
+                </h2>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <Bell className="w-3 h-3" /> Real-Time Sync On
                 </span>
@@ -229,29 +294,33 @@ export function KitchenDisplay() {
 
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={toggleSound}
               aria-pressed={soundOn}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition ${
+              className={`flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-extrabold border transition ${
                 soundOn
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
               }`}
             >
               {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              {soundOn ? 'Sound alerts on' : 'Enable sound alerts'}
+              <span>{soundOn ? 'Sound alerts on' : 'Enable sound alerts'}</span>
             </button>
 
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl overflow-x-auto no-scrollbar">
               {filters.map((f) => (
                 <button
                   key={f.id}
+                  type="button"
                   onClick={() => setFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                    filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-3 min-h-[40px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+                    filter === f.id
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {f.label}
-                  <span className="text-[10px] font-extrabold px-1.5 rounded-full bg-slate-200 text-slate-700">
+                  <span>{f.label}</span>
+                  <span className="text-[10px] font-extrabold px-1.5 rounded-full bg-slate-200 text-slate-700 tabular-nums">
                     {f.count}
                   </span>
                 </button>
@@ -268,21 +337,25 @@ export function KitchenDisplay() {
 
         {counts.late > 0 && (
           <p className="flex items-center gap-2 text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-            <AlertTriangle className="w-4 h-4" />
-            {counts.late} ticket{counts.late > 1 ? 's are' : ' is'} running late (over {LATE_AFTER_MINUTES} min).
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              {counts.late} ticket{counts.late > 1 ? 's are' : ' is'} running late (over{' '}
+              {LATE_AFTER_MINUTES} min).
+            </span>
           </p>
         )}
       </div>
 
-      {/* Tickets */}
       {visible.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-dashed border-slate-300 py-16 text-center">
+        <div className="bg-white rounded-3xl border border-dashed border-slate-300 py-16 text-center px-4">
           <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
           <p className="text-sm font-extrabold text-slate-800">All caught up!</p>
-          <p className="text-xs text-slate-500">New customer and counter orders appear here instantly.</p>
+          <p className="text-xs text-slate-500">
+            New customer and counter orders appear here instantly.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {visible.map((order) => {
             const st = styleFor(order.status);
             const age = getOrderAgeMinutes(order, now);
@@ -313,7 +386,7 @@ export function KitchenDisplay() {
                       <h3 className="text-lg font-extrabold">{order.table}</h3>
                     </div>
                     <div className="text-right">
-                      <span className="inline-flex items-center gap-1 bg-black/20 px-2.5 py-1 rounded-full text-xs font-bold">
+                      <span className="inline-flex items-center gap-1 bg-black/20 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">
                         <Clock className="w-3.5 h-3.5" />
                         {age === 0 ? 'Just now' : `${age}m`}
                       </span>
@@ -324,7 +397,9 @@ export function KitchenDisplay() {
                   <div className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${st.badge}`}>
+                        <span
+                          className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${st.badge}`}
+                        >
                           {st.label}
                         </span>
                         {flashing && (
@@ -338,15 +413,23 @@ export function KitchenDisplay() {
                           </span>
                         )}
                       </span>
-                      <span className="text-xs font-semibold text-slate-400">{itemCount} Items</span>
+                      <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                        {itemCount} Items
+                      </span>
                     </div>
 
                     <ul className="divide-y divide-slate-100">
                       {order.items.map((item) => (
-                        <li key={item.lineKey ?? item.id} className="py-2 flex items-start gap-2.5">
+                        <li
+                          key={item.lineKey ?? item.id}
+                          className="py-2 flex items-start gap-2.5"
+                        >
                           <span
-                            className="w-6 h-6 rounded-lg text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5"
-                            style={{ backgroundColor: tenant.primary }}
+                            className="w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
+                            style={{
+                              backgroundColor: 'var(--tenant-primary, #0B2559)',
+                              color: 'var(--tenant-on-primary, #FFFFFF)',
+                            }}
                           >
                             {item.qty}
                           </span>
@@ -370,7 +453,9 @@ export function KitchenDisplay() {
                     {order.notes && (
                       <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2">
                         <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <p className="text-xs font-semibold text-amber-900">Note: {order.notes}</p>
+                        <p className="text-xs font-semibold text-amber-900">
+                          Note: {order.notes}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -379,26 +464,35 @@ export function KitchenDisplay() {
                 <div className="p-3 bg-slate-50 border-t border-slate-100">
                   {order.status === 'pending' && (
                     <button
-                      onClick={() => advanceOrderStatus(order.id, 'preparing')}
-                      className="w-full py-2.5 rounded-xl text-white font-extrabold text-xs shadow-sm transition hover:opacity-95"
-                      style={{ backgroundColor: tenant.primary }}
+                      type="button"
+                      onClick={() => handleAdvanceWithUndo(order, 'preparing')}
+                      className="w-full min-h-[44px] rounded-xl font-extrabold text-xs shadow-sm transition hover:opacity-95"
+                      style={{
+                        backgroundColor: 'var(--tenant-primary, #0B2559)',
+                        color: 'var(--tenant-on-primary, #FFFFFF)',
+                      }}
                     >
                       Start Cooking →
                     </button>
                   )}
                   {order.status === 'preparing' && (
                     <button
-                      onClick={() => advanceOrderStatus(order.id, 'ready')}
-                      className="w-full py-2.5 rounded-xl text-white font-extrabold text-xs shadow-sm transition hover:opacity-95"
-                      style={{ backgroundColor: tenant.accent }}
+                      type="button"
+                      onClick={() => handleAdvanceWithUndo(order, 'ready')}
+                      className="w-full min-h-[44px] rounded-xl font-extrabold text-xs shadow-sm transition hover:opacity-95"
+                      style={{
+                        backgroundColor: 'var(--tenant-accent, #059669)',
+                        color: 'var(--tenant-on-accent, #FFFFFF)',
+                      }}
                     >
                       Mark Order Ready ✓
                     </button>
                   )}
                   {order.status === 'ready' && (
                     <button
-                      onClick={() => advanceOrderStatus(order.id, 'completed')}
-                      className="w-full py-2.5 rounded-xl bg-slate-800 text-white font-extrabold text-xs shadow-sm hover:bg-slate-900 transition"
+                      type="button"
+                      onClick={() => handleAdvanceWithUndo(order, 'completed')}
+                      className="w-full min-h-[44px] rounded-xl bg-slate-800 text-white font-extrabold text-xs shadow-sm hover:bg-slate-900 transition"
                     >
                       Confirm Served to Table
                     </button>
@@ -410,12 +504,12 @@ export function KitchenDisplay() {
         </div>
       )}
 
-      {/* Recently served (with recall) */}
       {served.length > 0 && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4">
           <button
+            type="button"
             onClick={() => setShowServed((v) => !v)}
-            className="w-full flex items-center justify-between text-xs font-extrabold text-slate-700"
+            className="w-full min-h-[44px] flex items-center justify-between text-xs font-extrabold text-slate-700"
           >
             <span>Recently served ({served.length})</span>
             <span className="text-slate-400">{showServed ? 'Hide' : 'Show'}</span>
@@ -423,20 +517,44 @@ export function KitchenDisplay() {
           {showServed && (
             <ul className="mt-3 divide-y divide-slate-100">
               {served.map((o) => (
-                <li key={o.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                <li
+                  key={o.id}
+                  className="py-2 flex items-center justify-between gap-3 text-xs"
+                >
                   <span className="font-bold text-slate-700">
                     {o.id} • {o.table} • {o.items.reduce((s, i) => s + i.qty, 0)} items
                   </span>
                   <button
+                    type="button"
                     onClick={() => advanceOrderStatus(o.id, 'ready')}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700"
+                    className="flex items-center gap-1 px-3 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700"
                   >
-                    <RotateCcw className="w-3 h-3" /> Recall
+                    <RotateCcw className="w-3.5 h-3.5" /> Recall to Ready
                   </button>
                 </li>
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {/* 5-second non-blocking Undo Toast */}
+      {undoAction && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 bg-slate-900 text-white rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3 safe-bottom"
+        >
+          <span className="text-xs font-bold truncate">
+            Ticket {undoAction.orderId} moved to {undoAction.nextStatus}
+          </span>
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="px-3 min-h-[36px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Undo</span>
+          </button>
         </div>
       )}
     </div>

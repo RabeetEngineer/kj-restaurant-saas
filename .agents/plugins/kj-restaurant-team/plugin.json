@@ -1,0 +1,12 @@
+{
+  "name": "kj-restaurant-team",
+  "displayName": "Karobar Jadeed Restaurant SaaS Team",
+  "version": "1.0.0",
+  "description": "Specialized product architecture, UI/UX design, Supabase backend, Next.js/Capacitor frontend, and QA/release agents for the Karobar Jadeed White-Label Restaurant SaaS.",
+  "author": "Karobar Jadeed",
+  "suggestedPrompts": [
+    "Draft the complete Architecture & PRD for Karobar Jadeed Restaurant SaaS",
+    "Design the UI/UX Design System for public QR menu, POS, KDS, and Admin",
+    "Review multi-tenant RLS policies and Supabase Auth RBAC design"
+  ]
+}

@@ -1,0 +1,24 @@
+'use client';
+
+import React from 'react';
+
+interface LoadingStateProps {
+  label?: string;
+  className?: string;
+}
+
+export function LoadingState({
+  label = 'Loading…',
+  className = '',
+}: LoadingStateProps) {
+  return (
+    <div
+      className={`max-w-md mx-auto text-center py-20 px-4 ${className}`}
+      aria-busy="true"
+      role="status"
+    >
+      <div className="w-10 h-10 mx-auto rounded-full border-4 border-slate-200 border-t-brand-primary animate-spin" />
+      <p className="text-sm font-semibold text-slate-600 mt-4">{label}</p>
+    </div>
+  );
+}

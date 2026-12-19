@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   tax_rate NUMERIC(5,2) NOT NULL DEFAULT 16.00,
   service_charge_rate NUMERIC(5,2) NOT NULL DEFAULT 0.00,
   whatsapp_number TEXT NOT NULL DEFAULT '923116343478',
+  menu_theme TEXT NOT NULL DEFAULT 'qsr' CHECK (menu_theme IN ('qsr', 'bbq_dark', 'desi_spotlight')),
+  enable_table_qr BOOLEAN NOT NULL DEFAULT false,
+  enable_pos_kds BOOLEAN NOT NULL DEFAULT false,
   feature_flags JSONB NOT NULL DEFAULT '{
     "enable_portions": true,
     "enable_addons": true,

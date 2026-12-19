@@ -1,4 +1,13 @@
 /**
+ * PrintAdapter abstraction for Web 80mm thermal / A4 printing and future
+ * Capacitor Android PrintManager or Bluetooth ESC/POS plugins.
+ */
+export interface PrintAdapter {
+  readonly name: string;
+  printHtml: (html: string, jobTitle?: string) => Promise<void> | void;
+}
+
+/**
  * Prints a self-contained HTML document through a hidden iframe (no popup,
  * so it is never blocked) and cleans the frame up afterwards.
  */
@@ -28,4 +37,21 @@ export function printHtmlDocument(html: string): void {
     win.print();
     window.setTimeout(() => iframe.remove(), 60000);
   }, 250);
+}
+
+export const browserPrintAdapter: PrintAdapter = {
+  name: 'browser-print-service',
+  printHtml: (html: string) => {
+    printHtmlDocument(html);
+  },
+};
+
+let activePrintAdapter: PrintAdapter = browserPrintAdapter;
+
+export function setPrintAdapter(adapter: PrintAdapter): void {
+  activePrintAdapter = adapter;
+}
+
+export function getPrintAdapter(): PrintAdapter {
+  return activePrintAdapter;
 }

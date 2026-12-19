@@ -1,11 +1,21 @@
 export type CurrencyCode = 'PKR' | 'AED' | 'GBP' | 'USD';
 
+export type MenuThemeId = 'qsr' | 'bbq_dark' | 'desi_spotlight';
+
 export interface FeatureFlags {
   enable_portions: boolean;
   enable_addons: boolean;
   enable_delivery: boolean;
   enable_split_bill: boolean;
   dual_language_urdu: boolean;
+}
+
+export interface TenantPromo {
+  tag: string;
+  title: string;
+  badge: string;
+  bgFrom?: string;
+  bgTo?: string;
 }
 
 export interface TenantConfig {
@@ -23,6 +33,18 @@ export interface TenantConfig {
   whatsapp: string;
   logoText: string;
   logoUrl?: string;
+  /** Optional tenant-configured storefront promos (no hardcoded fallback). */
+  promos?: TenantPromo[];
+  /** Active storefront visual theme ('qsr' | 'bbq_dark' | 'desi_spotlight'). Default: 'qsr'. */
+  menuTheme: MenuThemeId;
+  /** Enable Dine-In Table QR badges & table selector. Default: false. */
+  enableTableQr: boolean;
+  /** Enable Kitchen KDS & Counter POS modules. Default: false. */
+  enablePosKds: boolean;
+  /** Database column snake_case mirrors for direct compatibility */
+  menu_theme?: MenuThemeId;
+  enable_table_qr?: boolean;
+  enable_pos_kds?: boolean;
   featureFlags: FeatureFlags;
   isActive: boolean;
 }

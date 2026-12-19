@@ -4,12 +4,23 @@
 
 :root {
   --tenant-primary: #0B2559;
+  --tenant-on-primary: #FFFFFF;
   --tenant-accent: #059669;
+  --tenant-on-accent: #FFFFFF;
   --tenant-surface: #F4F8FB;
 }
 
 .font-urdu {
   font-family: var(--font-urdu), 'Noto Nastaliq Urdu', serif;
+  line-height: 2.1;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .no-scrollbar::-webkit-scrollbar {
