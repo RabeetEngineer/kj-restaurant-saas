@@ -3,11 +3,49 @@
 @tailwind utilities;
 
 :root {
+  /* White-label tenant storefront tokens */
   --tenant-primary: #0B2559;
   --tenant-on-primary: #FFFFFF;
-  --tenant-accent: #059669;
+  --tenant-accent: #10B981;
   --tenant-on-accent: #FFFFFF;
-  --tenant-surface: #F4F8FB;
+  --tenant-surface: #F8FAFC;
+
+  /* Karobar Jadeed POS v2 (Dreams POS v2) Design System */
+  --kj-rail: #0F172A;
+  --kj-canvas: #F8FAFC;
+  --kj-card: #FFFFFF;
+  --kj-border: #E2E8F0;
+  --kj-dark-canvas: #0B1220;
+  --kj-dark-card: #111A2E;
+  --kj-dark-border: #1E293B;
+  --kj-emerald: #10B981;
+  --kj-emerald-hover: #059669;
+  --kj-warning: #F59E0B;
+  --kj-danger: #EF4444;
+  --kj-muted: #64748B;
+  --kj-muted-dark: #94A3B8;
+
+  /* Semantic surface variables (light default) */
+  --kj-bg: var(--kj-canvas);
+  --kj-surface: var(--kj-card);
+  --kj-line: var(--kj-border);
+  --kj-text-muted: var(--kj-muted);
+}
+
+.dark {
+  --kj-bg: var(--kj-dark-canvas);
+  --kj-surface: var(--kj-dark-card);
+  --kj-line: var(--kj-dark-border);
+  --kj-text-muted: var(--kj-muted-dark);
+}
+
+html {
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
+}
+
+html[dir='rtl'] .rtl-font-urdu,
+html[lang='ur'] .font-urdu {
+  font-family: var(--font-urdu), 'Noto Nastaliq Urdu', serif;
 }
 
 .font-urdu {
