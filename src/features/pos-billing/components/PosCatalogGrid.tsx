@@ -205,7 +205,7 @@ export function PosCatalogGrid({
                 <div className="flex-1 p-3.5 flex flex-col justify-between gap-3">
                   <div>
                     <p
-                      className={`text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400 truncate ${
+                      className={`text-xs font-semibold tracking-wider text-slate-500 dark:text-slate-400 truncate ${
                         isUrdu && urduCat ? 'font-urdu leading-tight' : 'uppercase'
                       }`}
                     >

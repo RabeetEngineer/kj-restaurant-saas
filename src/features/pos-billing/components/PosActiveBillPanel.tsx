@@ -111,7 +111,7 @@ export function PosActiveBillPanel({
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                 Order Summary
               </h2>
-              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 {orderType} •{' '}
                 <span className="tabular-nums font-semibold">
                   {itemCount} item{itemCount === 1 ? '' : 's'}
@@ -132,7 +132,7 @@ export function PosActiveBillPanel({
           <div className="flex items-center gap-2">
             <label
               htmlFor="pos-table-select"
-              className="text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] shrink-0"
+              className="text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0"
             >
               Table
             </label>
@@ -140,7 +140,7 @@ export function PosActiveBillPanel({
               id="pos-table-select"
               value={posSelectedTable || ''}
               onChange={(e) => onSelectTable(e.target.value)}
-              className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/40 focus:border-[#10B981]"
+              className="flex-1 min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#0B1220] border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/40 focus:border-[#10B981]"
             >
               <option value="" disabled>
                 Select Table...
@@ -166,9 +166,9 @@ export function PosActiveBillPanel({
             <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center mb-3">
               <Receipt className="w-5 h-5" />
             </div>
-            <p className="text-xs font-bold text-slate-900 dark:text-white">Cart is empty</p>
-            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1">
-              Tap any menu card on the left to add items to {posSelectedTable}.
+            <p className="text-sm font-bold text-slate-800 dark:text-white">Cart is empty</p>
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1">
+              Tap any menu card on the left to add items to {posSelectedTable || 'your order'}.
             </p>
           </div>
         ) : (
@@ -282,8 +282,8 @@ export function PosActiveBillPanel({
       {/* Footer: totals, payment mode, actions, Charge CTA */}
       <div className="p-4 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#0B1220]/70 space-y-3">
         {/* Totals breakdown */}
-        <div className="space-y-2 text-[13px]">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+        <div className="space-y-2.5 text-sm">
+          <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-medium">
             <span>Subtotal</span>
             <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatMoney(summary.subtotal)}
@@ -291,12 +291,12 @@ export function PosActiveBillPanel({
           </div>
 
           <div className="flex items-center justify-between">
-            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-500 dark:text-slate-400">
+            <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={applyTax}
                 onChange={onToggleTax}
-                className="rounded border-slate-300 text-[#10B981] focus:ring-[#10B981]"
+                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#10B981] text-[#10B981] focus:ring-[#10B981]"
               />
               <span>GST / Tax ({tenant.taxRate}%)</span>
             </label>
@@ -307,12 +307,12 @@ export function PosActiveBillPanel({
 
           {tenant.serviceChargeRate > 0 && (
             <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-slate-500 dark:text-slate-400">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={applyService}
                   onChange={onToggleService}
-                  className="rounded border-slate-300 text-[#10B981] focus:ring-[#10B981]"
+                  className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#10B981] text-[#10B981] focus:ring-[#10B981]"
                 />
                 <span>Service ({tenant.serviceChargeRate}%)</span>
               </label>
@@ -323,10 +323,10 @@ export function PosActiveBillPanel({
           )}
 
           <div className="flex items-center justify-between">
-            <span className="text-slate-500 dark:text-slate-400">
+            <span className="text-slate-700 dark:text-slate-300 font-medium">
               Discount ({discountPercent}%)
             </span>
-            <span className="font-semibold text-[#10B981] tabular-nums">
+            <span className="font-semibold text-[#059669] dark:text-[#10B981] tabular-nums">
               -{formatMoney(summary.discount)}
             </span>
           </div>
@@ -389,7 +389,7 @@ export function PosActiveBillPanel({
           <button
             type="button"
             onClick={onHoldOrder}
-            className="min-h-[36px] px-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#F59E0B] inline-flex items-center justify-center gap-1 transition"
+            className="min-h-[38px] px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#F59E0B] inline-flex items-center justify-center gap-1 transition"
           >
             <PauseCircle className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
             <span className="truncate">Hold (F2)</span>
@@ -397,10 +397,10 @@ export function PosActiveBillPanel({
           <button
             type="button"
             onClick={() => setShowDiscountDrawer((v) => !v)}
-            className={`min-h-[36px] px-2 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1 transition ${
+            className={`min-h-[38px] px-2 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1 transition ${
               showDiscountDrawer || discountPercent > 0
                 ? 'border-[#10B981] bg-emerald-50 dark:bg-[#10B981]/15 text-[#059669] dark:text-[#10B981]'
-                : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200'
+                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 hover:border-[#10B981]'
             }`}
           >
             <Percent className="w-3.5 h-3.5 shrink-0" />
@@ -410,7 +410,7 @@ export function PosActiveBillPanel({
             type="button"
             disabled={!bill || !enableSplitBill}
             onClick={onOpenSplitBill}
-            className="min-h-[36px] px-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#10B981] inline-flex items-center justify-center gap-1 transition disabled:opacity-45 disabled:cursor-not-allowed"
+            className="min-h-[38px] px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#10B981] inline-flex items-center justify-center gap-1 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Split className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Split Bill</span>

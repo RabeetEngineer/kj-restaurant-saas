@@ -146,7 +146,7 @@ export function PosTopBar({
                 onChange={(e) => onQueryChange(e.target.value)}
                 placeholder="Search dishes... (F1)"
                 aria-label="Search menu dishes"
-                className="w-full min-h-[38px] ps-9 pe-12 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-medium text-slate-900 dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#10B981]/40 focus:border-[#10B981]"
+                className="w-full min-h-[38px] ps-9 pe-12 rounded-xl bg-slate-50 dark:bg-[#0B1220] border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#10B981]/40 focus:border-[#10B981]"
               />
               {query ? (
                 <button

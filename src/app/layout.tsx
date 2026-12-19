@@ -9,7 +9,7 @@ import { AppProviders } from '@/shared/components/ui';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-plus-jakarta',
   display: 'swap',
 });
@@ -45,7 +45,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${notoNastaliqUrdu.variable}`}
     >
-      <body className={`${inter.className} font-sans antialiased`}>
+      <body className={`${plusJakartaSans.className} font-sans antialiased`}>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>
