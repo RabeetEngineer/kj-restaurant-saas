@@ -278,96 +278,196 @@ export function TenantProvider({
     setTenantIdState(slug);
   }, []);
 
-  const syncTenantUpdateToSupabase = useCallback(async (target: TenantConfig) => {
-    if (!supabase) return;
-    try {
-      const enrichedFlags = {
-        ...target.featureFlags,
-        menu_theme: target.menuTheme,
-        enable_table_qr: target.enableTableQr,
-        enable_pos_kds: target.enablePosKds,
-      };
-      const dbPatch: Record<string, unknown> = {
-        name: target.name,
-        slug: target.slug,
-        logo_url: target.logoUrl || null,
-        primary_color: target.primary,
-        accent_color: target.accent,
-        surface_color: target.surface,
-        currency: target.currency,
-        tax_rate: target.taxRate,
-        service_charge_rate: target.serviceChargeRate,
-        whatsapp_number: target.whatsapp,
-        menu_theme: target.menuTheme,
-        enable_table_qr: target.enableTableQr,
-        enable_pos_kds: target.enablePosKds,
-        feature_flags: enrichedFlags,
-        is_active: target.isActive,
-      };
-      const query = supabase.from('restaurants').update(dbPatch);
-      if (isUuid(target.id)) {
-        await query.eq('id', target.id);
-      } else {
-        await query.eq('slug', target.slug);
+  const buildEnrichedFlags = useCallback((target: TenantConfig) => ({
+    enable_portions: Boolean(target.featureFlags.enable_portions),
+    enable_addons: Boolean(target.featureFlags.enable_addons),
+    enable_delivery: Boolean(target.featureFlags.enable_delivery),
+    enable_split_bill: Boolean(target.featureFlags.enable_split_bill),
+    dual_language_urdu: Boolean(target.featureFlags.dual_language_urdu),
+    menu_theme: target.menuTheme,
+    enable_table_qr: Boolean(target.enableTableQr),
+    enable_pos_kds: Boolean(target.enablePosKds),
+  }), []);
+
+  const syncTenantUpdateToSupabase = useCallback(
+    async (
+      target: TenantConfig,
+      previous: TenantConfig,
+      patchKeys?: Array<
+        | 'name'
+        | 'slug'
+        | 'logo_url'
+        | 'primary_color'
+        | 'accent_color'
+        | 'currency'
+        | 'tax_rate'
+        | 'service_charge_rate'
+        | 'whatsapp_number'
+        | 'feature_flags'
+        | 'is_active'
+      >
+    ) => {
+      if (!supabase) return;
+      try {
+        const enrichedFlags = buildEnrichedFlags(target);
+        // Only write verified live public.restaurants columns.
+        // menu_theme, enable_table_qr & enable_pos_kds are persisted inside feature_flags JSONB.
+        const fullPatch: Record<string, unknown> = {
+          name: target.name,
+          slug: target.slug,
+          logo_url: target.logoUrl || null,
+          primary_color: target.primary,
+          accent_color: target.accent,
+          currency: target.currency,
+          tax_rate: target.taxRate,
+          service_charge_rate: target.serviceChargeRate,
+          whatsapp_number: target.whatsapp,
+          feature_flags: enrichedFlags,
+          is_active: target.isActive,
+        };
+
+        const dbPatch: Record<string, unknown> =
+          patchKeys && patchKeys.length > 0
+            ? patchKeys.reduce<Record<string, unknown>>((acc, key) => {
+                acc[key] = fullPatch[key];
+                return acc;
+              }, {})
+            : fullPatch;
+
+        const query = isUuid(target.id)
+          ? supabase.from('restaurants').update(dbPatch).eq('id', target.id)
+          : supabase.from('restaurants').update(dbPatch).eq('slug', target.slug);
+
+        const { data, error: updErr } = await query.select('*').maybeSingle();
+
+        if (updErr || !data) {
+          setTenants((prev) =>
+            prev.map((t) =>
+              t.id === previous.id || t.slug === previous.slug ? previous : t
+            )
+          );
+          triggerToast(
+            'Save Failed',
+            updErr?.message ||
+              'Permission denied or restaurant row not updated. Check RLS policy.',
+            'error'
+          );
+          return;
+        }
+
+        const synced = mapDbRestaurantToTenant(data as DbRestaurant);
+        setTenants((prev) =>
+          prev.map((t) =>
+            t.id === synced.id || t.slug === synced.slug ? synced : t
+          )
+        );
+      } catch (err) {
+        setTenants((prev) =>
+          prev.map((t) =>
+            t.id === previous.id || t.slug === previous.slug ? previous : t
+          )
+        );
+        triggerToast(
+          'Save Failed',
+          err instanceof Error ? err.message : 'Unable to persist change to Supabase.',
+          'error'
+        );
       }
-    } catch {
-      // handled in Priority 6 error feedback
-    }
-  }, []);
+    },
+    [buildEnrichedFlags, triggerToast]
+  );
 
   const updateTenant = useCallback(
     (targetId: string, partial: Partial<TenantConfig>) => {
+      const current = tenants.find((t) => t.id === targetId || t.slug === targetId);
+      if (!current) return;
+
+      const merged: TenantConfig = {
+        ...current,
+        ...partial,
+        featureFlags: {
+          ...current.featureFlags,
+          ...(partial.featureFlags || {}),
+        },
+      };
+      if (partial.menu_theme && !partial.menuTheme) merged.menuTheme = partial.menu_theme;
+      if (partial.menuTheme) merged.menu_theme = partial.menuTheme;
+      if (
+        typeof partial.enable_table_qr === 'boolean' &&
+        typeof partial.enableTableQr !== 'boolean'
+      ) {
+        merged.enableTableQr = partial.enable_table_qr;
+      }
+      if (typeof merged.enableTableQr === 'boolean') {
+        merged.enable_table_qr = merged.enableTableQr;
+      }
+      if (
+        typeof partial.enable_pos_kds === 'boolean' &&
+        typeof partial.enablePosKds !== 'boolean'
+      ) {
+        merged.enablePosKds = partial.enable_pos_kds;
+      }
+      if (typeof merged.enablePosKds === 'boolean') {
+        merged.enable_pos_kds = merged.enablePosKds;
+      }
+
+      const updated = normalizeTenantConfig(merged);
       setTenants((prev) =>
-        prev.map((t) => {
-          if (t.id !== targetId && t.slug !== targetId) return t;
-          const merged = { ...t, ...partial };
-          if (partial.menu_theme && !partial.menuTheme) merged.menuTheme = partial.menu_theme;
-          if (partial.menuTheme) merged.menu_theme = partial.menuTheme;
-          if (
-            typeof partial.enable_table_qr === 'boolean' &&
-            typeof partial.enableTableQr !== 'boolean'
-          ) {
-            merged.enableTableQr = partial.enable_table_qr;
-          }
-          if (typeof merged.enableTableQr === 'boolean') {
-            merged.enable_table_qr = merged.enableTableQr;
-          }
-          if (
-            typeof partial.enable_pos_kds === 'boolean' &&
-            typeof partial.enablePosKds !== 'boolean'
-          ) {
-            merged.enablePosKds = partial.enable_pos_kds;
-          }
-          if (typeof merged.enablePosKds === 'boolean') {
-            merged.enable_pos_kds = merged.enablePosKds;
-          }
-          const updated = normalizeTenantConfig(merged);
-          void syncTenantUpdateToSupabase(updated);
-          return updated;
-        })
+        prev.map((t) => (t.id === targetId || t.slug === targetId ? updated : t))
       );
+
+      // Compute targeted DB patch keys so single-toggle clicks never overwrite unrelated fields
+      const patchKeys: Array<
+        | 'name'
+        | 'slug'
+        | 'logo_url'
+        | 'primary_color'
+        | 'accent_color'
+        | 'currency'
+        | 'tax_rate'
+        | 'service_charge_rate'
+        | 'whatsapp_number'
+        | 'feature_flags'
+        | 'is_active'
+      > = [];
+      if (partial.name !== undefined) patchKeys.push('name');
+      if (partial.slug !== undefined) patchKeys.push('slug');
+      if (partial.logoUrl !== undefined) patchKeys.push('logo_url');
+      if (partial.primary !== undefined) patchKeys.push('primary_color');
+      if (partial.accent !== undefined) patchKeys.push('accent_color');
+      if (partial.currency !== undefined) patchKeys.push('currency');
+      if (partial.taxRate !== undefined) patchKeys.push('tax_rate');
+      if (partial.serviceChargeRate !== undefined) patchKeys.push('service_charge_rate');
+      if (partial.whatsapp !== undefined) patchKeys.push('whatsapp_number');
+      if (partial.isActive !== undefined) patchKeys.push('is_active');
+      if (
+        partial.featureFlags !== undefined ||
+        partial.menuTheme !== undefined ||
+        partial.menu_theme !== undefined ||
+        partial.enableTableQr !== undefined ||
+        partial.enable_table_qr !== undefined ||
+        partial.enablePosKds !== undefined ||
+        partial.enable_pos_kds !== undefined
+      ) {
+        patchKeys.push('feature_flags');
+      }
+
+      void syncTenantUpdateToSupabase(updated, current, patchKeys);
     },
-    [syncTenantUpdateToSupabase]
+    [tenants, syncTenantUpdateToSupabase]
   );
 
   const toggleFeatureFlag = useCallback(
     (targetId: string, flag: keyof FeatureFlags) => {
-      setTenants((prev) =>
-        prev.map((t) => {
-          if (t.id !== targetId && t.slug !== targetId) return t;
-          const updated: TenantConfig = {
-            ...t,
-            featureFlags: {
-              ...t.featureFlags,
-              [flag]: !t.featureFlags[flag],
-            },
-          };
-          void syncTenantUpdateToSupabase(updated);
-          return updated;
-        })
-      );
+      const current = tenants.find((t) => t.id === targetId || t.slug === targetId);
+      if (!current) return;
+      const nextFlags: FeatureFlags = {
+        ...current.featureFlags,
+        [flag]: !current.featureFlags[flag],
+      };
+      updateTenant(targetId, { featureFlags: nextFlags });
     },
-    [syncTenantUpdateToSupabase]
+    [tenants, updateTenant]
   );
 
   const setMenuTheme = useCallback(
@@ -421,14 +521,10 @@ export function TenantProvider({
               logo_url: normalized.logoUrl || null,
               primary_color: normalized.primary,
               accent_color: normalized.accent,
-              surface_color: normalized.surface,
               currency: normalized.currency,
               tax_rate: normalized.taxRate,
               service_charge_rate: normalized.serviceChargeRate,
               whatsapp_number: normalized.whatsapp,
-              menu_theme: normalized.menuTheme,
-              enable_table_qr: normalized.enableTableQr,
-              enable_pos_kds: normalized.enablePosKds,
               feature_flags: enrichedFlags,
               is_active: normalized.isActive,
             })
