@@ -138,15 +138,22 @@ export function PosActiveBillPanel({
             </label>
             <select
               id="pos-table-select"
-              value={posSelectedTable}
+              value={posSelectedTable || ''}
               onChange={(e) => onSelectTable(e.target.value)}
-              className="flex-1 min-h-[38px] px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/40"
+              className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/40 focus:border-[#10B981]"
             >
-              {tables.map((tbl) => (
-                <option key={tbl} value={tbl}>
-                  {tbl}
-                </option>
-              ))}
+              <option value="" disabled>
+                Select Table...
+              </option>
+              {tables.length === 0 ? (
+                <option value="Takeaway">Counter / Takeaway</option>
+              ) : (
+                tables.map((tbl) => (
+                  <option key={tbl} value={tbl}>
+                    {tbl}
+                  </option>
+                ))
+              )}
             </select>
           </div>
         )}
@@ -275,8 +282,8 @@ export function PosActiveBillPanel({
       {/* Footer: totals, payment mode, actions, Charge CTA */}
       <div className="p-4 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/80 dark:bg-[#0B1220]/70 space-y-3">
         {/* Totals breakdown */}
-        <div className="space-y-1.5 text-xs">
-          <div className="flex items-center justify-between text-[#64748B] dark:text-[#94A3B8]">
+        <div className="space-y-2 text-[13px]">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
             <span>Subtotal</span>
             <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatMoney(summary.subtotal)}
@@ -284,7 +291,7 @@ export function PosActiveBillPanel({
           </div>
 
           <div className="flex items-center justify-between">
-            <label className="inline-flex items-center gap-2 cursor-pointer text-[#64748B] dark:text-[#94A3B8]">
+            <label className="inline-flex items-center gap-2 cursor-pointer text-slate-500 dark:text-slate-400">
               <input
                 type="checkbox"
                 checked={applyTax}
@@ -300,7 +307,7 @@ export function PosActiveBillPanel({
 
           {tenant.serviceChargeRate > 0 && (
             <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[#64748B] dark:text-[#94A3B8]">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-slate-500 dark:text-slate-400">
                 <input
                   type="checkbox"
                   checked={applyService}
@@ -316,7 +323,7 @@ export function PosActiveBillPanel({
           )}
 
           <div className="flex items-center justify-between">
-            <span className="text-[#64748B] dark:text-[#94A3B8]">
+            <span className="text-slate-500 dark:text-slate-400">
               Discount ({discountPercent}%)
             </span>
             <span className="font-semibold text-[#10B981] tabular-nums">
@@ -334,7 +341,7 @@ export function PosActiveBillPanel({
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
                     discountPercent === pct
                       ? 'bg-[#10B981] text-white border-[#10B981]'
-                      : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B]'
+                      : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   {pct}%
@@ -343,11 +350,11 @@ export function PosActiveBillPanel({
             </div>
           )}
 
-          <div className="pt-2 mt-1 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
-            <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+          <div className="pt-3 mt-1.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <span className="text-sm font-bold text-slate-900 dark:text-white">
               Total Payable
             </span>
-            <span className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">
+            <span className="text-xl font-extrabold text-slate-900 dark:text-emerald-400 tabular-nums">
               {formatMoney(summary.grandTotal)}
             </span>
           </div>
@@ -437,7 +444,7 @@ export function PosActiveBillPanel({
           type="button"
           disabled={!bill || summary.grandTotal <= 0}
           onClick={onSettle}
-          className="w-full min-h-[50px] rounded-2xl bg-[#10B981] hover:bg-[#059669] text-white text-sm font-extrabold tabular-nums shadow-lg shadow-[#10B981]/30 transition flex items-center justify-center gap-2 disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed active:scale-[0.99]"
+          className="w-full min-h-[52px] rounded-2xl bg-[#10B981] hover:bg-[#059669] text-white text-sm font-bold tabular-nums shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed active:scale-[0.99]"
         >
           <span>
             Charge {formatMoney(summary.grandTotal)} (F9)

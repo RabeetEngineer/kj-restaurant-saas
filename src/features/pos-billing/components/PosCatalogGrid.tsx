@@ -53,6 +53,8 @@ export function PosCatalogGrid({
   onQueryChange,
   query,
 }: PosCatalogGridProps) {
+  const [failedImages, setFailedImages] = React.useState<Record<string, boolean>>({});
+
   const categoryCountMap = React.useMemo(() => {
     const map: Record<string, number> = { All: allMenu.length };
     for (const item of allMenu) {
@@ -144,6 +146,7 @@ export function PosCatalogGrid({
             const displayName = isUrdu && urduName ? urduName : item.name;
             const urduCat = categoryUrduMap[item.category];
             const displayCat = isUrdu && urduCat ? urduCat : item.category;
+            const showImage = Boolean(item.image && !failedImages[item.id]);
 
             return (
               <button
@@ -151,35 +154,38 @@ export function PosCatalogGrid({
                 type="button"
                 disabled={!item.available}
                 onClick={() => onSelectDish(item)}
-                className={`group text-start flex flex-col bg-white dark:bg-[#111A2E] rounded-2xl border overflow-hidden transition min-h-[210px] focus:outline-none focus:ring-2 focus:ring-[#10B981]/50 ${
+                className={`group text-start flex flex-col bg-white dark:bg-[#111A2E] rounded-2xl border overflow-hidden transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-[#10B981]/50 ${
                   item.available
                     ? qtyInCart > 0
-                      ? 'border-[#10B981] ring-1 ring-[#10B981]/30 shadow-sm hover:shadow-md active:scale-[0.99]'
-                      : 'border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#10B981]/70 hover:shadow-md active:scale-[0.99]'
-                    : 'border-[#E2E8F0] dark:border-[#1E293B] opacity-55 cursor-not-allowed'
+                      ? 'border-[#10B981] ring-1 ring-[#10B981]/30 hover:shadow-md active:scale-[0.99]'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 hover:shadow-md active:scale-[0.99]'
+                    : 'border-slate-200 dark:border-slate-800 opacity-55 cursor-not-allowed'
                 }`}
               >
-                {/* Dish thumbnail / placeholder gradient */}
+                {/* Edge-to-edge 16:10 dish thumbnail with clean gradient fallback */}
                 <div
-                  className={`relative h-28 sm:h-32 w-full overflow-hidden bg-gradient-to-br ${gradientForDish(
-                    item.name
-                  )}`}
+                  className={`relative aspect-[16/10] w-full overflow-hidden rounded-t-2xl bg-slate-100 dark:bg-slate-800 ${
+                    showImage ? '' : `bg-gradient-to-br ${gradientForDish(item.name)}`
+                  }`}
                 >
-                  {item.image ? (
+                  {showImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.image}
                       alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [item.id]: true }))
+                      }
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition duration-300"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                      <UtensilsCrossed className="w-8 h-8 text-slate-400/70 dark:text-slate-500/70" />
+                      <UtensilsCrossed className="w-8 h-8 text-emerald-600/40 dark:text-emerald-400/40" />
                     </div>
                   )}
 
                   {!item.available && (
-                    <span className="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-[#EF4444] text-white text-[10px] font-extrabold shadow-sm">
+                    <span className="absolute top-2.5 start-2.5 px-2.5 py-0.5 rounded-full bg-[#EF4444] text-white text-[10px] font-bold shadow-sm">
                       Sold Out
                     </span>
                   )}
@@ -187,7 +193,7 @@ export function PosCatalogGrid({
                   {customizable && item.available && (
                     <span
                       title="Has portions / add-ons"
-                      className="absolute top-2 end-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F172A]/80 text-white text-[10px] font-bold backdrop-blur-sm"
+                      className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F172A]/80 text-white text-[10px] font-semibold backdrop-blur-sm"
                     >
                       <SlidersHorizontal className="w-2.5 h-2.5" />
                       Options
@@ -196,39 +202,39 @@ export function PosCatalogGrid({
                 </div>
 
                 {/* Card body */}
-                <div className="flex-1 p-3 flex flex-col justify-between gap-2">
+                <div className="flex-1 p-3.5 flex flex-col justify-between gap-3">
                   <div>
                     <p
-                      className={`text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate ${
-                        isUrdu && urduCat ? 'font-urdu leading-tight' : 'uppercase tracking-wider'
+                      className={`text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400 truncate ${
+                        isUrdu && urduCat ? 'font-urdu leading-tight' : 'uppercase'
                       }`}
                     >
                       {displayCat}
                     </p>
                     <p
-                      className={`mt-0.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-2 ${
-                        isUrdu && urduName ? 'font-urdu text-base leading-snug' : 'leading-snug'
+                      className={`mt-1 text-[15px] font-semibold text-slate-900 dark:text-white line-clamp-2 leading-snug ${
+                        isUrdu && urduName ? 'font-urdu text-base' : 'capitalize'
                       }`}
                     >
                       {displayName}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-base font-bold tabular-nums text-slate-900 dark:text-emerald-400">
                       {formatMoney(getItemPrice(item))}
                     </span>
 
                     {qtyInCart > 0 ? (
-                      <span className="inline-flex items-center justify-center min-w-[34px] h-8 px-2.5 rounded-xl bg-[#10B981] text-white text-xs font-extrabold tabular-nums shadow-sm">
+                      <span className="inline-flex items-center justify-center min-w-[36px] h-8 px-2.5 rounded-xl bg-[#0F172A] dark:bg-emerald-500 text-white text-xs font-bold tabular-nums shadow-sm">
                         {qtyInCart}
                       </span>
                     ) : (
                       <span
-                        className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl text-[11px] font-bold transition ${
+                        className={`inline-flex items-center gap-1 h-8 px-3 rounded-xl text-xs font-semibold transition shadow-sm ${
                           item.available
-                            ? 'bg-emerald-50 dark:bg-[#10B981]/15 text-[#059669] dark:text-[#10B981] group-hover:bg-[#10B981] group-hover:text-white'
-                            : 'bg-slate-100 dark:bg-slate-800 text-[#64748B]'
+                            ? 'bg-[#10B981] group-hover:bg-[#059669] text-white'
+                            : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 shadow-none'
                         }`}
                       >
                         <Plus className="w-3.5 h-3.5" />

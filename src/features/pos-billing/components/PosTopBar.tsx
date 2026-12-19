@@ -42,22 +42,20 @@ export function PosTopBar({
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-[#111A2E] border-b border-[#E2E8F0] dark:border-[#1E293B] shadow-sm">
       <div className="px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: BrandLogo + Cashier + Live status */}
-        <div className="flex items-center gap-3 min-w-0">
+        {/* Left: BrandLogo + compact Online badge (no ugly role truncation) */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <BrandLogo
             logoUrl={tenant.logoUrl}
             tenantName={tenant.name || 'Karobar Jadeed POS'}
             size="sm"
           />
-          <div className="hidden sm:flex flex-col leading-tight border-s border-[#E2E8F0] dark:border-[#1E293B] ps-3">
-            <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[140px]">
-              {cashierName}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#10B981]">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-              Live • Online
-            </span>
-          </div>
+          <span
+            title={`Signed in as ${cashierName}`}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-[#10B981]/15 border border-emerald-200/80 dark:border-[#10B981]/30 text-[11px] font-semibold text-[#059669] dark:text-[#10B981] shrink-0"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
+            Online
+          </span>
         </div>
 
         {/* Center: View Tabs (mobile/quick switch) + Order Type Segmented Pills */}
@@ -72,7 +70,7 @@ export function PosTopBar({
               role="tab"
               aria-selected={activeTab === 'terminal'}
               onClick={() => onTabChange('terminal')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] ${
+              className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-semibold transition ${
                 activeTab === 'terminal'
                   ? 'bg-[#10B981] text-white shadow-sm'
                   : 'text-[#64748B] dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
@@ -86,7 +84,7 @@ export function PosTopBar({
               role="tab"
               aria-selected={activeTab === 'tables'}
               onClick={() => onTabChange('tables')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] ${
+              className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-semibold transition ${
                 activeTab === 'tables'
                   ? 'bg-[#10B981] text-white shadow-sm'
                   : 'text-[#64748B] dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
@@ -122,9 +120,9 @@ export function PosTopBar({
                   type="button"
                   onClick={() => onOrderTypeChange(t.id)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] ${
+                  className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-semibold transition ${
                     active
-                      ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] shadow-sm'
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
                       : 'text-[#64748B] dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -183,9 +181,9 @@ export function PosTopBar({
               type="button"
               onClick={() => onOrderTypeChange(t.id)}
               aria-pressed={active}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] border ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-semibold transition border ${
                 active
-                  ? 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] border-transparent shadow-sm'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm'
                   : 'bg-[#F8FAFC] dark:bg-[#0B1220] text-[#64748B] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#1E293B]'
               }`}
             >
