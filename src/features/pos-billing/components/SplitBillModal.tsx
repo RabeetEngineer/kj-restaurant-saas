@@ -103,26 +103,26 @@ export function SplitBillModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Split Bill"
     >
       <div
-        className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="w-full sm:max-w-xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-[#E5E7EB] max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-brand-primary text-brand-on-primary flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D6EFD] flex items-center justify-center">
               <Split className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-slate-900">
+              <h3 className="text-sm font-bold text-[#111827]">
                 Split Bill — {bill.table}
               </h3>
-              <p className="text-[11px] text-slate-500 tabular-nums">
+              <p className="text-xs text-[#6B7280] tabular-nums">
                 Total Payable: {formatMoney(fullSummary.grandTotal)}
               </p>
             </div>
@@ -131,19 +131,22 @@ export function SplitBillModal({
             type="button"
             onClick={onClose}
             aria-label="Close split bill"
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"
+            className="w-9 h-9 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827] flex items-center justify-center transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 space-y-4 overflow-y-auto flex-1">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100">
+        <div className="p-4 space-y-4 overflow-y-auto flex-1 min-h-0">
+          {/* Split mode pill track */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F3F4F6]">
             <button
               type="button"
               onClick={() => setMode('equal')}
-              className={`min-h-[44px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
-                mode === 'equal' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              className={`min-h-[40px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                mode === 'equal'
+                  ? 'bg-white text-[#111827] shadow-tab-active font-bold'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               <Users className="w-4 h-4" />
@@ -152,8 +155,10 @@ export function SplitBillModal({
             <button
               type="button"
               onClick={() => setMode('items')}
-              className={`min-h-[44px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
-                mode === 'items' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              className={`min-h-[40px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                mode === 'items'
+                  ? 'bg-white text-[#111827] shadow-tab-active font-bold'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               <ListChecks className="w-4 h-4" />
@@ -161,18 +166,18 @@ export function SplitBillModal({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <span className="text-xs font-extrabold text-slate-700">Number of Splits</span>
+          <div className="flex items-center justify-between gap-3 bg-[#F8FAFC] p-3 rounded-xl border border-[#E5E7EB]">
+            <span className="text-xs font-semibold text-[#111827]">Number of Splits</span>
             <div className="flex items-center gap-1.5">
               {[2, 3, 4].map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => setGuestCount(n)}
-                  className={`w-10 h-10 rounded-xl text-xs font-extrabold border ${
+                  className={`w-10 h-10 rounded-lg text-xs font-bold border transition tabular-nums ${
                     guestCount === n
-                      ? 'bg-brand-primary text-brand-on-primary border-transparent'
-                      : 'bg-white text-slate-700 border-slate-200'
+                      ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-card'
+                      : 'bg-white text-[#111827] border-[#E5E7EB] hover:border-[#BFDBFE] hover:text-[#0D6EFD]'
                   }`}
                 >
                   {n}
@@ -189,13 +194,13 @@ export function SplitBillModal({
                 return (
                   <div
                     key={idx}
-                    className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${
-                      paid ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'
+                    className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                      paid ? 'bg-[#DCFCE7] border-[#BBF7D0]' : 'bg-white border-[#E5E7EB]'
                     }`}
                   >
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900">Guest {idx + 1}</p>
-                      <p className="text-sm font-extrabold text-brand-accent tabular-nums">
+                      <p className="text-xs font-bold text-[#111827]">Guest {idx + 1}</p>
+                      <p className="text-sm font-bold text-[#0D6EFD] tabular-nums">
                         {formatMoney(equalShareAmount)}
                       </p>
                     </div>
@@ -209,7 +214,7 @@ export function SplitBillModal({
                             [idx]: e.target.value as PaymentMethod,
                           }))
                         }
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                        className="min-h-[38px] px-2.5 rounded-lg border border-[#E5E7EB] text-xs font-medium text-[#111827] bg-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
                       >
                         {PAYMENT_MODES.map((m) => (
                           <option key={m} value={m}>
@@ -222,10 +227,10 @@ export function SplitBillModal({
                         onClick={() =>
                           setPaidSeats((p) => ({ ...p, [idx]: !p[idx] }))
                         }
-                        className={`min-h-[40px] px-3 rounded-xl text-xs font-extrabold flex items-center gap-1 ${
+                        className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${
                           paid
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            ? 'bg-[#16A34A] text-white'
+                            : 'bg-[#F3F4F6] text-[#111827] hover:bg-[#EFF6FF] hover:text-[#0D6EFD]'
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -245,13 +250,13 @@ export function SplitBillModal({
                   return (
                     <div
                       key={key}
-                      className="p-2.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-2"
+                      className="p-2.5 rounded-xl border border-[#E5E7EB] bg-white flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900 truncate">
+                        <p className="text-xs font-bold text-[#111827] truncate">
                           {item.qty}× {item.name}
                         </p>
-                        <p className="text-[11px] text-slate-500 tabular-nums">
+                        <p className="text-[11px] text-[#6B7280] tabular-nums">
                           {formatMoney(getItemPrice(item) * item.qty)}
                         </p>
                       </div>
@@ -265,10 +270,10 @@ export function SplitBillModal({
                               onClick={() =>
                                 setItemSeatMap((m) => ({ ...m, [key]: seat }))
                               }
-                              className={`w-9 h-9 rounded-lg text-xs font-extrabold border ${
+                              className={`w-9 h-9 rounded-lg text-xs font-bold border transition ${
                                 assignedSeat === seat
-                                  ? 'bg-brand-primary text-brand-on-primary border-transparent'
-                                  : 'bg-white text-slate-600 border-slate-200'
+                                  ? 'bg-[#0D6EFD] text-white border-[#0D6EFD]'
+                                  : 'bg-white text-[#6B7280] border-[#E5E7EB] hover:border-[#BFDBFE] hover:text-[#0D6EFD]'
                               }`}
                             >
                               S{seat}
@@ -285,12 +290,12 @@ export function SplitBillModal({
                 {itemSplitSummaries.map((s) => (
                   <div
                     key={s.seat}
-                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200"
+                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]"
                   >
-                    <p className="text-[11px] font-bold text-slate-500">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
                       Seat {s.seat} ({s.items.length} items)
                     </p>
-                    <p className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">
+                    <p className="text-sm font-bold text-[#0D6EFD] tabular-nums mt-0.5">
                       {formatMoney(s.summary.grandTotal)}
                     </p>
                   </div>
@@ -300,18 +305,18 @@ export function SplitBillModal({
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 safe-bottom">
+        <div className="p-4 border-t border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-end gap-2 safe-bottom shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700"
+            className="min-h-[40px] px-4 rounded-lg bg-white border border-[#E5E7EB] text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6] transition"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="min-h-[44px] px-5 rounded-xl bg-brand-accent text-brand-on-accent text-xs font-extrabold shadow-sm"
+            className="min-h-[40px] px-5 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold shadow-card transition"
           >
             Settle Split Bill
           </button>

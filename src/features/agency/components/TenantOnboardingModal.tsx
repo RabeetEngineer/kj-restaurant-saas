@@ -14,9 +14,9 @@ import { supabase } from '@/shared/lib/supabase';
 const CURRENCIES: CurrencyCode[] = ['PKR', 'AED', 'GBP', 'USD'];
 
 const COLOR_PRESETS = [
-  { name: 'Karobar Navy', primary: '#0B2559', accent: '#059669', surface: '#F4F8FB' },
+  { name: 'Karobar Navy', primary: '#0D6EFD', accent: '#0D6EFD', surface: '#F4F8FB' },
   { name: 'Lahore Crimson', primary: '#991B1B', accent: '#D97706', surface: '#FFFBEB' },
-  { name: 'Dubai Teal', primary: '#0F766E', accent: '#059669', surface: '#F0FDFA' },
+  { name: 'Dubai Teal', primary: '#0F766E', accent: '#0D6EFD', surface: '#F0FDFA' },
   { name: 'Royal Charcoal', primary: '#1E293B', accent: '#EA580C', surface: '#F8FAFC' },
 ];
 
@@ -38,8 +38,8 @@ export function TenantOnboardingModal({
   const [slug, setSlug] = useState('');
   const [tagline, setTagline] = useState('Authentic Dining & Smart QR Ordering');
   const [city, setCity] = useState('Lahore, Pakistan');
-  const [primary, setPrimary] = useState('#0B2559');
-  const [accent, setAccent] = useState('#059669');
+  const [primary, setPrimary] = useState('#0D6EFD');
+  const [accent, setAccent] = useState('#0D6EFD');
   const [surface, setSurface] = useState('#F4F8FB');
   const [currency, setCurrency] = useState<CurrencyCode>('PKR');
   const [taxRate, setTaxRate] = useState(16);
@@ -86,8 +86,8 @@ export function TenantOnboardingModal({
       setSlug('');
       setTagline('Authentic Dining & Smart QR Ordering');
       setCity('Lahore, Pakistan');
-      setPrimary('#0B2559');
-      setAccent('#059669');
+      setPrimary('#0D6EFD');
+      setAccent('#0D6EFD');
       setSurface('#F4F8FB');
       setCurrency('PKR');
       setTaxRate(16);
@@ -188,7 +188,7 @@ export function TenantOnboardingModal({
             onClick={() => setTab('brand')}
             className={`px-4 min-h-[42px] rounded-t-xl text-xs font-extrabold inline-flex items-center gap-1.5 border-b-2 transition ${
               tab === 'brand'
-                ? 'border-[#0B2559] text-[#0B2559]'
+                ? 'border-[#0D6EFD] text-[#0D6EFD]'
                 : 'border-transparent text-slate-500'
             }`}
           >
@@ -200,7 +200,7 @@ export function TenantOnboardingModal({
             onClick={() => setTab('account')}
             className={`px-4 min-h-[42px] rounded-t-xl text-xs font-extrabold inline-flex items-center gap-1.5 border-b-2 transition ${
               tab === 'account'
-                ? 'border-[#0B2559] text-[#0B2559]'
+                ? 'border-[#0D6EFD] text-[#0D6EFD]'
                 : 'border-transparent text-slate-500'
             }`}
           >
@@ -435,7 +435,7 @@ export function TenantOnboardingModal({
                     type="checkbox"
                     checked={enableTableQr}
                     onChange={(e) => setEnableTableQr(e.target.checked)}
-                    className="w-4 h-4 accent-[#059669]"
+                    className="w-4 h-4 accent-[#0D6EFD]"
                   />
                 </label>
                 <label className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between cursor-pointer">
@@ -446,7 +446,7 @@ export function TenantOnboardingModal({
                     type="checkbox"
                     checked={enablePosKds}
                     onChange={(e) => setEnablePosKds(e.target.checked)}
-                    className="w-4 h-4 accent-[#059669]"
+                    className="w-4 h-4 accent-[#0D6EFD]"
                   />
                 </label>
               </div>
@@ -465,7 +465,7 @@ export function TenantOnboardingModal({
                       onChange={(e) =>
                         setFeatureFlags((prev) => ({ ...prev, [flag]: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#059669]"
+                      className="w-4 h-4 accent-[#0D6EFD]"
                     />
                   </label>
                 ))}
@@ -484,7 +484,7 @@ export function TenantOnboardingModal({
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 rounded-xl bg-[#059669] text-white text-xs font-extrabold shadow-sm"
+            className="min-h-[44px] px-5 rounded-xl bg-[#0D6EFD] text-white text-xs font-extrabold shadow-sm"
           >
             {editingTenant ? 'Save Restaurant' : 'Create Restaurant'}
           </button>

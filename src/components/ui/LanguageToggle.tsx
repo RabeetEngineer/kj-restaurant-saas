@@ -70,7 +70,7 @@ export function LanguageToggle({
         onClick={() => selectLang(next)}
         aria-label={`Switch language to ${next === 'ur' ? 'Urdu' : 'English'}`}
         title={next === 'ur' ? 'اردو (RTL)' : 'English (LTR)'}
-        className={`inline-flex items-center justify-center w-10 min-h-[38px] rounded-xl border text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#10B981]/50 ${surfaceClass} ${className}`}
+        className={`inline-flex items-center justify-center w-10 min-h-[38px] rounded-xl border text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/50 ${surfaceClass} ${className}`}
       >
         <span className={lang === 'ur' ? 'font-urdu text-xs leading-none' : ''}>
           {lang === 'en' ? 'EN' : 'اردو'}
@@ -98,7 +98,7 @@ export function LanguageToggle({
         onClick={() => selectLang('en')}
         aria-pressed={lang === 'en'}
         className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition min-h-[30px] ${
-          lang === 'en' ? 'bg-[#10B981] text-white shadow-sm' : inactiveText
+          lang === 'en' ? 'bg-[#0D6EFD] text-white shadow-sm' : inactiveText
         }`}
       >
         EN
@@ -108,7 +108,7 @@ export function LanguageToggle({
         onClick={() => selectLang('ur')}
         aria-pressed={lang === 'ur'}
         className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition min-h-[30px] font-urdu leading-none flex items-center ${
-          lang === 'ur' ? 'bg-[#10B981] text-white shadow-sm' : inactiveText
+          lang === 'ur' ? 'bg-[#0D6EFD] text-white shadow-sm' : inactiveText
         }`}
       >
         اردو

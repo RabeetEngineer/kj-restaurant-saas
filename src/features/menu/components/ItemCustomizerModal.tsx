@@ -11,6 +11,8 @@ export interface CustomizerProps {
   onClose: () => void;
   onConfirm?: (item: MenuItem, options: AddToCartOptions) => void;
   confirmLabel?: string;
+  /** Use Royal Blue POS design tokens instead of tenant storefront variables. */
+  variant?: 'storefront' | 'pos';
 }
 
 export function ItemCustomizerModal({
@@ -18,7 +20,9 @@ export function ItemCustomizerModal({
   onClose,
   onConfirm,
   confirmLabel = 'Add to Order',
+  variant = 'storefront',
 }: CustomizerProps) {
+  const isPos = variant === 'pos';
   const { featureFlags, getItemPrice, formatMoney } = useTenant();
   const { addToCart } = useOrders();
 
@@ -65,7 +69,7 @@ export function ItemCustomizerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -119,7 +123,9 @@ export function ItemCustomizerModal({
                       style={
                         active
                           ? {
-                              backgroundColor: 'var(--storefront-header-bg, var(--tenant-primary, #0B2559))',
+                              backgroundColor: isPos
+                                ? '#0D6EFD'
+                                : 'var(--storefront-header-bg, var(--tenant-primary, #0D6EFD))',
                               color: '#FFFFFF',
                             }
                           : {}
@@ -162,7 +168,11 @@ export function ItemCustomizerModal({
                       }`}
                       style={
                         checked
-                          ? { borderColor: 'var(--storefront-cta-bg, var(--tenant-accent, #059669))' }
+                          ? {
+                              borderColor: isPos
+                                ? '#0D6EFD'
+                                : 'var(--storefront-cta-bg, var(--tenant-accent, #0D6EFD))',
+                            }
                           : {}
                       }
                       aria-pressed={checked}
@@ -174,7 +184,11 @@ export function ItemCustomizerModal({
                           }`}
                           style={
                             checked
-                              ? { backgroundColor: 'var(--storefront-cta-bg, var(--tenant-accent, #059669))' }
+                              ? {
+                                  backgroundColor: isPos
+                                    ? '#0D6EFD'
+                                    : 'var(--storefront-cta-bg, var(--tenant-accent, #0D6EFD))',
+                                }
                               : {}
                           }
                         >
@@ -220,8 +234,10 @@ export function ItemCustomizerModal({
             onClick={handleAdd}
             className="flex-1 min-h-[48px] rounded-2xl text-sm font-extrabold shadow-md flex items-center justify-between px-4 hover:opacity-95 active:scale-[0.99] transition tabular-nums"
             style={{
-              backgroundColor: 'var(--storefront-cta-bg, var(--tenant-accent, #059669))',
-              color: 'var(--storefront-cta-fg, #FFFFFF)',
+              backgroundColor: isPos
+                ? '#0D6EFD'
+                : 'var(--storefront-cta-bg, var(--tenant-accent, #0D6EFD))',
+              color: isPos ? '#FFFFFF' : 'var(--storefront-cta-fg, #FFFFFF)',
             }}
           >
             <span>{confirmLabel}</span>

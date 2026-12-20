@@ -16,7 +16,6 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-inter',
   display: 'swap',
 });
@@ -29,9 +28,9 @@ const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
 });
 
 export const metadata: Metadata = {
-  title: 'Karobar Jadeed — White-Label Restaurant QR Menu, KDS & POS SaaS',
+  title: 'Karobar Jadeed — Restaurant POS',
   description:
-    'Enterprise-grade, multi-tenant White-Label Restaurant QR Menu, Kitchen Display System (KDS), Counter POS & Owner Analytics platform by Karobar Jadeed.',
+    'Simple POS, Kitchen Display System, QR Menu, and daily sales reports built for local restaurants by Karobar Jadeed.',
 };
 
 export default function RootLayout({
@@ -45,7 +44,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${notoNastaliqUrdu.variable}`}
     >
-      <body className={`${plusJakartaSans.className} font-sans antialiased`}>
+      <body className={`${inter.className} font-sans antialiased`}>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

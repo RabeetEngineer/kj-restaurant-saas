@@ -177,7 +177,7 @@ export function AdminKpiStrip({
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-extrabold text-sm text-slate-900">{order.id}</span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-[#0D6EFD]">
                           {order.orderType === 'Takeaway' ? 'Pickup' : order.orderType}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-slate-200 text-slate-800">
@@ -228,7 +228,7 @@ export function AdminKpiStrip({
                           {nextAction.label}
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold">
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFF6FF] text-[#0D6EFD] text-xs font-extrabold">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Fulfilled
                         </span>
                       )}

@@ -90,15 +90,20 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F8FB]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md space-y-5">
           <div className="text-center">
             <Link
               href="/"
-              className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#0B2559] text-white font-extrabold text-lg shadow-md"
+              className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white border border-[#E5E7EB] p-1 shadow-card"
             >
-              KJ
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/kj-mark.png"
+                alt="Karobar Jadeed"
+                className="w-full h-full object-contain"
+              />
             </Link>
             <h1 className="mt-3 text-2xl font-extrabold text-slate-900 tracking-tight">
               {mode === 'login'
@@ -112,7 +117,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7">
             {formError && (
               <div
                 role="alert"
@@ -125,7 +130,7 @@ export default function LoginPage() {
             {resetSent && (
               <div
                 role="status"
-                className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2"
+                className="mb-4 p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-semibold text-[#0D6EFD] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Password reset link sent to {resetEmail.trim()}.</span>
@@ -150,7 +155,7 @@ export default function LoginPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="owner@restaurant.com"
-                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0B2559]/20 focus:border-[#0B2559]"
+                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
                     />
                   </div>
                 </div>
@@ -170,7 +175,7 @@ export default function LoginPage() {
                         setResetSent(false);
                         setMode('forgot');
                       }}
-                      className="text-xs font-bold text-[#0B2559] hover:underline"
+                      className="text-xs font-bold text-[#0D6EFD] hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -184,7 +189,7 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full pl-10 pr-11 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0B2559]/20 focus:border-[#0B2559]"
+                      className="w-full pl-10 pr-11 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
                     />
                     <button
                       type="button"
@@ -200,7 +205,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0B2559] text-white text-sm font-extrabold flex items-center justify-center gap-2 hover:opacity-95 transition shadow-sm disabled:opacity-50"
+                  className="w-full min-h-[48px] rounded-xl bg-[#0D6EFD] text-white text-sm font-extrabold flex items-center justify-center gap-2 hover:opacity-95 transition shadow-sm disabled:opacity-50"
                 >
                   <span>{submitting ? 'Signing In…' : 'Sign In'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -239,7 +244,7 @@ export default function LoginPage() {
                       value={resetEmail}
                       onChange={(e) => setResetEmail(e.target.value)}
                       placeholder="owner@restaurant.com"
-                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0B2559]/20 focus:border-[#0B2559]"
+                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
                     />
                   </div>
                 </div>
@@ -247,7 +252,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#059669] text-white text-sm font-extrabold hover:opacity-95 transition disabled:opacity-50"
+                  className="w-full min-h-[48px] rounded-xl bg-[#0D6EFD] text-white text-sm font-extrabold hover:opacity-95 transition disabled:opacity-50"
                 >
                   {submitting ? 'Sending…' : 'Send Password Reset Link'}
                 </button>
@@ -277,7 +282,7 @@ export default function LoginPage() {
                       key={i}
                       className={`w-3.5 h-3.5 rounded-full border ${
                         i < pin.length
-                          ? 'bg-[#0B2559] border-[#0B2559]'
+                          ? 'bg-[#0D6EFD] border-[#0D6EFD]'
                           : 'bg-slate-100 border-slate-300'
                       }`}
                     />

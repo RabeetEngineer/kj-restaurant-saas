@@ -91,7 +91,7 @@ export function StorefrontSettingsCard({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE] text-[11px] font-extrabold mb-1.5">
               <Palette className="w-3.5 h-3.5" />
               <span>Modular Multi-Theme &amp; Commercial Package Control</span>
             </div>
@@ -106,7 +106,7 @@ export function StorefrontSettingsCard({
               onClick={() => handleApplyPackagePreset('website_only')}
               className={`px-3.5 min-h-[44px] rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${
                 !tableQrEnabled && !posKdsEnabled
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-sm'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
@@ -164,7 +164,7 @@ export function StorefrontSettingsCard({
                       )}
                     </span>
                     {selected && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0D6EFD] text-white text-[10px] font-extrabold">
                         <CheckCircle2 className="w-3 h-3" /> Active
                       </span>
                     )}
@@ -194,7 +194,7 @@ export function StorefrontSettingsCard({
               </div>
             </div>
             {tableQrEnabled ? (
-              <ToggleRight className="w-6 h-6 text-emerald-600 shrink-0" />
+              <ToggleRight className="w-6 h-6 text-[#0D6EFD] shrink-0" />
             ) : (
               <ToggleLeft className="w-6 h-6 text-slate-400 shrink-0" />
             )}
@@ -216,7 +216,7 @@ export function StorefrontSettingsCard({
               </div>
             </div>
             {posKdsEnabled ? (
-              <ToggleRight className="w-6 h-6 text-emerald-600 shrink-0" />
+              <ToggleRight className="w-6 h-6 text-[#0D6EFD] shrink-0" />
             ) : (
               <ToggleLeft className="w-6 h-6 text-slate-400 shrink-0" />
             )}
@@ -229,7 +229,7 @@ export function StorefrontSettingsCard({
               href={`/m/${tenant.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 transition"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-extrabold bg-[#0D6EFD] text-white hover:bg-[#0A58CA] transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open Live Storefront (/m/{tenant.slug})</span>

@@ -92,7 +92,7 @@ export function QsrTheme({
       return (
         <div
           className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-full text-white font-extrabold text-xs sm:text-sm shadow-sm transition-all"
-          style={{ backgroundColor: '#059669' }}
+          style={{ backgroundColor: '#0D6EFD' }}
         >
           <button
             type="button"
@@ -122,7 +122,7 @@ export function QsrTheme({
         type="button"
         onClick={() => onAddItem(item)}
         className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
-        style={{ backgroundColor: '#059669' }}
+        style={{ backgroundColor: '#0D6EFD' }}
       >
         <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
         <span>Add</span>
@@ -134,14 +134,14 @@ export function QsrTheme({
   const activePromo = promos.length > 0 ? promos[promoIdx % promos.length] : null;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] rounded-3xl p-3 sm:p-6 pb-32 shadow-sm border border-slate-100">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#111827] rounded-3xl p-3 sm:p-6 pb-32 shadow-sm border border-slate-100">
       {/* Optional Brand Header on Standalone Storefront */}
       {standalone && (
         <div className="flex items-center justify-between gap-3 mb-3 px-1">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-extrabold text-sm shadow-sm overflow-hidden shrink-0"
-              style={{ backgroundColor: '#059669' }}
+              style={{ backgroundColor: '#0D6EFD' }}
             >
               {tenant.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -168,11 +168,11 @@ export function QsrTheme({
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative p-2.5 rounded-2xl bg-emerald-50 text-[#059669] border border-emerald-200"
+              className="relative p-2.5 rounded-2xl bg-[#EFF6FF] text-[#0D6EFD] border border-blue-200"
               aria-label="Open order tray"
             >
               <ShoppingBag className="w-5 h-5" />
-              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#059669] text-white text-[10px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0D6EFD] text-white text-[10px] font-extrabold flex items-center justify-center">
                 {cartTotals.count}
               </span>
             </button>
@@ -190,7 +190,7 @@ export function QsrTheme({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search burgers, pizzas, deals..."
             aria-label="Search menu"
-            className="w-full pl-11 pr-10 py-3 bg-white border border-slate-200/90 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#059669] shadow-sm"
+            className="w-full pl-11 pr-10 py-3 bg-white border border-slate-200/90 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD] shadow-sm"
           />
           {searchQuery && (
             <button
@@ -248,7 +248,7 @@ export function QsrTheme({
                 }
                 className={`px-3.5 py-1.5 rounded-full transition-all ${
                   onlineOrderMode === 'Takeaway'
-                    ? 'bg-[#059669] text-white shadow-xs'
+                    ? 'bg-[#0D6EFD] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -267,11 +267,11 @@ export function QsrTheme({
             onClick={() => setPromoIdx((i) => (i + 1) % promos.length)}
             className="flex-1 min-w-[88%] sm:min-w-0 rounded-3xl p-5 sm:p-6 text-white relative overflow-hidden shadow-md cursor-pointer select-none flex items-center justify-between gap-4"
             style={{
-              background: `linear-gradient(135deg, ${activePromo.bgFrom || '#059669'} 0%, ${activePromo.bgTo || '#047857'} 100%)`,
+              background: `linear-gradient(135deg, ${activePromo.bgFrom || '#0D6EFD'} 0%, ${activePromo.bgTo || '#0A58CA'} 100%)`,
             }}
           >
             <div className="relative z-10 max-w-[62%]">
-              <p className="text-xs font-bold text-emerald-100 tracking-wide">
+              <p className="text-xs font-bold text-blue-100 tracking-wide">
                 {activePromo.tag}
               </p>
               <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight mt-1 whitespace-pre-line">
@@ -315,7 +315,7 @@ export function QsrTheme({
           {/* Right peek accent card matching reference screenshot */}
           <div
             onClick={() => setPromoIdx((i) => (i + 1) % promos.length)}
-            className="w-4 sm:w-6 shrink-0 rounded-l-3xl bg-[#059669] opacity-90 cursor-pointer"
+            className="w-4 sm:w-6 shrink-0 rounded-l-3xl bg-[#0D6EFD] opacity-90 cursor-pointer"
             title="Next promo"
           />
         </div>
@@ -331,7 +331,7 @@ export function QsrTheme({
                 onClick={() => setPromoIdx(idx)}
                 aria-label={`Promo slide ${idx + 1}`}
                 className={`h-2 rounded-full transition-all ${
-                  active ? 'w-5 bg-[#0F172A]' : 'w-2 bg-slate-300 hover:bg-slate-400'
+                  active ? 'w-5 bg-[#111827]' : 'w-2 bg-slate-300 hover:bg-slate-400'
                 }`}
               />
             );
@@ -352,8 +352,8 @@ export function QsrTheme({
               aria-pressed={active}
               className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition-all border ${
                 active
-                  ? 'bg-[#059669] text-white border-transparent shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                  ? 'bg-[#0D6EFD] text-white border-transparent shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
               }`}
             >
               {cat}
@@ -372,7 +372,7 @@ export function QsrTheme({
               onSearchChange('');
               onSelectCategory('All');
             }}
-            className="mt-2 text-xs font-extrabold text-[#059669] underline"
+            className="mt-2 text-xs font-extrabold text-[#0D6EFD] underline"
           >
             Reset search &amp; filters
           </button>
@@ -382,10 +382,10 @@ export function QsrTheme({
           {/* Popular Orders — 2-Column Tactile Product Cards */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827] tracking-tight">
                 Popular Orders
               </h2>
-              <span className="text-xs font-bold text-[#059669]">
+              <span className="text-xs font-bold text-[#0D6EFD]">
                 {popularItems.length} items
               </span>
             </div>
@@ -414,12 +414,12 @@ export function QsrTheme({
                           className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                         />
                         <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/90 text-slate-700 shadow-xs flex items-center gap-1">
-                          <Clock className="w-2.5 h-2.5 text-[#059669]" />
+                          <Clock className="w-2.5 h-2.5 text-[#0D6EFD]" />
                           {item.prepTime}
                         </span>
                       </div>
 
-                      <h3 className="font-extrabold text-sm sm:text-base text-[#0F172A] leading-snug line-clamp-2">
+                      <h3 className="font-extrabold text-sm sm:text-base text-[#111827] leading-snug line-clamp-2">
                         {item.name}
                       </h3>
                       {urdu && item.nameUrdu && (
@@ -433,7 +433,7 @@ export function QsrTheme({
                     </div>
 
                     <div className="mt-3 pt-2 flex items-center justify-between gap-1.5 flex-wrap">
-                      <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                      <span className="text-sm sm:text-base font-extrabold text-[#111827]">
                         {formatDisplayPrice(minPrice)}
                       </span>
                       {renderTactileControl(item)}
@@ -447,7 +447,7 @@ export function QsrTheme({
           {/* Quick Bites — Horizontal / Compact Cards matching bottom of Image 1 */}
           {quickBiteItems.length > 0 && (
             <div className="mt-7">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight mb-3">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#111827] tracking-tight mb-3">
                 Quick Bites
               </h2>
               <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
@@ -470,11 +470,11 @@ export function QsrTheme({
                         className="w-20 h-20 rounded-2xl object-cover shrink-0 bg-slate-100"
                       />
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-extrabold text-xs sm:text-sm text-[#0F172A] line-clamp-2 leading-snug">
+                        <h3 className="font-extrabold text-xs sm:text-sm text-[#111827] line-clamp-2 leading-snug">
                           {item.name}
                         </h3>
                         <div className="mt-2 flex items-center justify-between gap-2">
-                          <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                          <span className="text-xs sm:text-sm font-extrabold text-[#111827]">
                             {formatDisplayPrice(minPrice)}
                           </span>
                           {renderTactileControl(item)}
@@ -489,14 +489,14 @@ export function QsrTheme({
         </>
       )}
 
-      {/* Floating Emerald Checkout Pill */}
+      {/* Floating Royal Blue Checkout Pill */}
       {cartTotals.count > 0 && (
         <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-md z-40">
           <button
             type="button"
             onClick={onOpenCart}
             className="w-full py-4 px-6 rounded-full text-white font-extrabold text-sm sm:text-base shadow-[0_14px_30px_rgba(5,150,105,0.45)] flex items-center justify-center gap-2.5 hover:scale-[1.01] active:scale-[0.99] transition"
-            style={{ backgroundColor: '#059669' }}
+            style={{ backgroundColor: '#0D6EFD' }}
           >
             <span>
               Checkout Now • {formatDisplayPrice(cartTotals.total)}

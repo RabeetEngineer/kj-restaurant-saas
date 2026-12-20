@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   BarChart3,
   QrCode,
@@ -13,7 +14,7 @@ import { useMenu } from '@/features/menu';
 import { useOrders } from '@/features/orders';
 import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
 import {
-  AdminKpiStrip,
+  AdminDashboardView,
   MenuCatalogManager,
   StaffManagerCard,
   StorefrontSettingsCard,
@@ -35,7 +36,22 @@ const ADMIN_TABS: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> 
 ];
 
 export function AdminPanel({ onTestScan }: AdminPanelProps) {
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+
+  useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (
+      tabParam === 'menu' ||
+      tabParam === 'tables' ||
+      tabParam === 'staff' ||
+      tabParam === 'settings'
+    ) {
+      setActiveTab(tabParam);
+    } else if (tabParam === 'analytics' || tabParam === 'overview') {
+      setActiveTab('overview');
+    }
+  }, [searchParams]);
 
   const {
     tenant,
@@ -54,7 +70,6 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
     menu,
     categories,
     categoryRecords,
-    tables,
     tableRecords,
     isLoading: menuLoading,
     error: menuError,
@@ -75,7 +90,6 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
     isLoading: ordersLoading,
     error: ordersError,
     refetch: refetchOrders,
-    advanceOrderStatus,
   } = useOrders();
 
   if (tenantLoading || menuLoading || ordersLoading) {
@@ -103,11 +117,11 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
   return (
     <div className="space-y-5">
       {/* 5-Tab Owner Portal Navigation */}
-      <div className="bg-white rounded-3xl p-2 border border-slate-200 shadow-sm">
+      <div className="bg-white dark:bg-[#111A2E] rounded-xl p-1.5 border border-[#E5E7EB] dark:border-[#1E293B] shadow-card">
         <div
           role="tablist"
           aria-label="Owner Admin sections"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
         >
           {ADMIN_TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -118,19 +132,11 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 min-h-[44px] rounded-2xl text-xs font-extrabold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-2 px-3.5 h-9 rounded-lg text-xs font-semibold whitespace-nowrap border transition ${
                   active
-                    ? 'shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#0D6EFD]'
+                    : 'border-transparent text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] hover:bg-[#F3F4F6] dark:hover:bg-slate-800'
                 }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--tenant-primary, #0B2559)',
-                        color: 'var(--tenant-on-primary, #FFFFFF)',
-                      }
-                    : {}
-                }
               >
                 {tab.icon}
                 <span>{tab.label}</span>
@@ -141,13 +147,19 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
       </div>
 
       {activeTab === 'overview' && (
-        <AdminKpiStrip
+        <AdminDashboardView
           tenant={tenant}
+          menu={menu}
           orders={orders}
-          tables={tables}
           getItemPrice={getItemPrice}
           formatMoney={formatMoney}
-          onAdvanceOrderStatus={advanceOrderStatus}
+          onSync={() => {
+            refetchTenants();
+            refetchMenu();
+            refetchOrders();
+            triggerToast('Synced', 'Dashboard metrics refreshed.');
+          }}
+          onNavigateTab={setActiveTab}
         />
       )}
 

@@ -23,13 +23,13 @@ export function StorefrontThemeRouter({
         ? '#18181B'
         : activeTheme === 'desi_spotlight'
         ? '#1E1B4B'
-        : '#059669',
+        : '#0D6EFD',
     '--storefront-cta-bg':
       activeTheme === 'bbq_dark'
         ? '#F59E0B'
         : activeTheme === 'desi_spotlight'
         ? '#E11D48'
-        : '#059669',
+        : '#0D6EFD',
     '--storefront-cta-fg': activeTheme === 'bbq_dark' ? '#09090B' : '#FFFFFF',
   } as React.CSSProperties;
 

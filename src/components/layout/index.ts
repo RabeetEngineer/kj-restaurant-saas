@@ -1,1 +1,4 @@
 export * from './AppShellRail';
+export * from './CenterNavTabs';
+export * from './PosShell';
+export * from './BackOfficeShell';

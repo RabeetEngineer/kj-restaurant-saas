@@ -38,8 +38,8 @@ export function OrderTrackerPill({ order, onDismiss }: OrderTrackerPillProps) {
               style={{
                 backgroundColor:
                   order.status === 'ready' || order.status === 'completed'
-                    ? '#059669'
-                    : 'var(--tenant-primary, #0B2559)',
+                    ? '#0D6EFD'
+                    : 'var(--tenant-primary, #0D6EFD)',
               }}
             >
               {order.status === 'ready' || order.status === 'completed' ? (
@@ -59,7 +59,7 @@ export function OrderTrackerPill({ order, onDismiss }: OrderTrackerPillProps) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE]">
               <Clock className="w-3 h-3" /> Live
             </span>
             {expanded ? (
@@ -79,7 +79,7 @@ export function OrderTrackerPill({ order, onDismiss }: OrderTrackerPillProps) {
                   <div key={step.status} className="text-center">
                     <div
                       className={`h-1.5 rounded-full mb-1.5 ${
-                        done ? 'bg-[#059669]' : 'bg-slate-200'
+                        done ? 'bg-[#0D6EFD]' : 'bg-slate-200'
                       }`}
                     />
                     <span

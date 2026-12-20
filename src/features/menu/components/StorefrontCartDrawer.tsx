@@ -79,7 +79,7 @@ export function StorefrontCartDrawer({
       >
         <div
           className="p-4 text-white flex items-center justify-between"
-          style={{ backgroundColor: 'var(--storefront-header-bg, #0B2559)' }}
+          style={{ backgroundColor: 'var(--storefront-header-bg, #0D6EFD)' }}
         >
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5" />
@@ -163,7 +163,7 @@ export function StorefrontCartDrawer({
                           <span
                             key={a}
                             className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border text-slate-600"
-                            style={{ borderColor: 'var(--storefront-cta-bg, #059669)' }}
+                            style={{ borderColor: 'var(--storefront-cta-bg, #0D6EFD)' }}
                           >
                             + {a}
                           </span>
@@ -313,7 +313,7 @@ export function StorefrontCartDrawer({
             disabled={cart.length === 0}
             className="w-full min-h-[48px] rounded-2xl font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 transition hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
-              backgroundColor: 'var(--storefront-cta-bg, #059669)',
+              backgroundColor: 'var(--storefront-cta-bg, #0D6EFD)',
               color: 'var(--storefront-cta-fg, #FFFFFF)',
             }}
           >

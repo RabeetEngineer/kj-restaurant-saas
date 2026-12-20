@@ -46,7 +46,7 @@ export function TopHeaderBar() {
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-base shadow-sm shrink-0 overflow-hidden"
                 style={{
-                  backgroundColor: 'var(--tenant-primary, #0B2559)',
+                  backgroundColor: 'var(--tenant-primary, #0D6EFD)',
                   color: 'var(--tenant-on-primary, #FFFFFF)',
                 }}
               >
@@ -105,7 +105,7 @@ export function TopHeaderBar() {
                 style={
                   pathname?.startsWith('/kitchen')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0B2559)',
+                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}
@@ -132,7 +132,7 @@ export function TopHeaderBar() {
                 style={
                   pathname?.startsWith('/pos')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0B2559)',
+                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}
@@ -144,7 +144,7 @@ export function TopHeaderBar() {
                   <span
                     className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
                     style={{
-                      backgroundColor: 'var(--tenant-accent, #059669)',
+                      backgroundColor: 'var(--tenant-accent, #0D6EFD)',
                       color: 'var(--tenant-on-accent, #FFFFFF)',
                     }}
                   >
@@ -165,7 +165,7 @@ export function TopHeaderBar() {
                 style={
                   pathname?.startsWith('/admin')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0B2559)',
+                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}

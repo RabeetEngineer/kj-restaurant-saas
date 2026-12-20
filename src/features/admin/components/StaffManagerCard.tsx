@@ -195,7 +195,7 @@ export function StaffManagerCard() {
                   onClick={() => void handleToggleActive(m)}
                   className={`min-h-[40px] px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 border ${
                     active
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      ? 'bg-[#EFF6FF] text-[#0D6EFD] border-[#BFDBFE]'
                       : 'bg-rose-50 text-rose-700 border-rose-200'
                   }`}
                 >

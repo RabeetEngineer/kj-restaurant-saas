@@ -1,6 +1,8 @@
 import { Order } from '@/features/orders';
 
 export type PaymentMethod = 'Cash' | 'Card' | 'JazzCash / QR';
+export type PosOrderType = 'Dine-In' | 'Takeaway' | 'Delivery';
+export type PosViewTab = 'terminal' | 'tables';
 
 export interface PosBillSummary {
   subtotal: number;

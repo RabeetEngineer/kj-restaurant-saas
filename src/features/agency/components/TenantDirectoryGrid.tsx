@@ -4,11 +4,14 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Building2,
+  ChefHat,
+  CreditCard,
   ExternalLink,
   PauseCircle,
   Pencil,
   PlayCircle,
   Search,
+  Settings,
   ToggleLeft,
   ToggleRight,
   Trash2,
@@ -72,34 +75,38 @@ export function TenantDirectoryGrid({
 
   return (
     <div className="space-y-4">
-      {/* Search & Status Filter */}
-      <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Search & Status Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {(['all', 'active', 'suspended'] as StatusFilter[]).map((st) => {
+            const active = statusFilter === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3.5 h-9 rounded-lg text-xs font-semibold capitalize border transition ${
+                  active
+                    ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-card'
+                    : 'bg-white dark:bg-[#111A2E] text-[#374151] dark:text-slate-200 border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#BFDBFE] hover:text-[#0D6EFD]'
+                }`}
+              >
+                {st}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search restaurants by name, slug, or city..."
             aria-label="Search restaurants"
-            className="w-full pl-10 pr-3.5 min-h-[44px] text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
+            className="w-full h-9 pl-9 pr-3 text-xs bg-white dark:bg-[#111A2E] border border-[#E5E7EB] dark:border-[#1E293B] rounded-lg text-[#111827] dark:text-white placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
           />
-        </div>
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
-          {(['all', 'active', 'suspended'] as StatusFilter[]).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3.5 min-h-[40px] rounded-xl text-xs font-extrabold capitalize transition ${
-                statusFilter === st
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -107,30 +114,27 @@ export function TenantDirectoryGrid({
         <EmptyState
           icon={<Building2 className="w-6 h-6" />}
           title="No matching client restaurants"
-          description="Try clearing your search filter or onboard a new client restaurant."
+          description="Try clearing your search filter or add a new client restaurant."
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((t) => {
             const tableQr = Boolean(t.enableTableQr ?? t.enable_table_qr);
             const posKds = Boolean(t.enablePosKds ?? t.enable_pos_kds);
             return (
               <div
                 key={t.id || t.slug}
-                className={`bg-white rounded-3xl border shadow-sm overflow-hidden flex flex-col justify-between ${
-                  t.isActive ? 'border-slate-200' : 'border-rose-200 opacity-90'
+                className={`bg-white dark:bg-[#111A2E] rounded-xl border overflow-hidden flex flex-col justify-between shadow-card ${
+                  t.isActive
+                    ? 'border-[#E5E7EB] dark:border-[#1E293B]'
+                    : 'border-[#FDE68A]'
                 }`}
               >
                 <div>
-                  <div
-                    className="p-4 text-white flex items-center justify-between gap-2"
-                    style={{ backgroundColor: t.primary }}
-                  >
+                  {/* Clean White Card Header (NO dark navy bar, NO bright green box) */}
+                  <div className="p-4 border-b border-[#F3F4F6] dark:border-[#1E293B] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden"
-                        style={{ backgroundColor: t.accent }}
-                      >
+                      <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D6EFD] font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">
                         {t.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -139,30 +143,33 @@ export function TenantDirectoryGrid({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          t.logoText
+                          t.logoText || 'KJ'
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-extrabold truncate">{t.name}</h3>
-                        <p className="text-[11px] opacity-80 truncate">
-                          /m/{t.slug} • {t.currency}
+                        <h3 className="text-sm font-bold text-[#111827] dark:text-white truncate">
+                          {t.name}
+                        </h3>
+                        <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                          /m/{t.slug} · {t.currency}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 ${
                         t.isActive
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-rose-600 text-white'
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-[#FEF3C7] text-[#D97706]'
                       }`}
                     >
                       {t.isActive ? 'Active' : 'Suspended'}
                     </span>
                   </div>
 
-                  <div className="p-4 space-y-3.5">
+                  {/* Body */}
+                  <div className="p-4 space-y-3">
                     <div>
-                      <label className="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">
+                      <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#6B7280] mb-1">
                         Storefront Theme
                       </label>
                       <select
@@ -171,7 +178,7 @@ export function TenantDirectoryGrid({
                           onSetMenuTheme(t.id || t.slug, e.target.value as MenuThemeId)
                         }
                         aria-label={`Theme for ${t.name}`}
-                        className="w-full px-3 min-h-[40px] text-xs font-bold border border-slate-200 rounded-xl bg-slate-50"
+                        className="w-full px-3 h-9 text-xs font-medium text-[#111827] dark:text-white border border-[#E5E7EB] dark:border-[#1E293B] rounded-lg bg-[#F8FAFC] dark:bg-[#0B1220] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
                       >
                         {STOREFRONT_THEMES.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -185,29 +192,30 @@ export function TenantDirectoryGrid({
                       <button
                         type="button"
                         onClick={() => onToggleTableQr(t.id || t.slug)}
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-bold flex items-center justify-between"
+                        className="h-9 px-2.5 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-xs font-medium text-[#111827] dark:text-slate-200 flex items-center justify-between hover:border-[#BFDBFE] transition"
                       >
                         <span>Table QR</span>
                         {tableQr ? (
-                          <ToggleRight className="w-5 h-5 text-emerald-600" />
+                          <ToggleRight className="w-5 h-5 text-[#0D6EFD]" />
                         ) : (
-                          <ToggleLeft className="w-5 h-5 text-slate-400" />
+                          <ToggleLeft className="w-5 h-5 text-[#9CA3AF]" />
                         )}
                       </button>
                       <button
                         type="button"
                         onClick={() => onTogglePosKds(t.id || t.slug)}
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-bold flex items-center justify-between"
+                        className="h-9 px-2.5 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-xs font-medium text-[#111827] dark:text-slate-200 flex items-center justify-between hover:border-[#BFDBFE] transition"
                       >
                         <span>POS &amp; KDS</span>
                         {posKds ? (
-                          <ToggleRight className="w-5 h-5 text-emerald-600" />
+                          <ToggleRight className="w-5 h-5 text-[#0D6EFD]" />
                         ) : (
-                          <ToggleLeft className="w-5 h-5 text-slate-400" />
+                          <ToggleLeft className="w-5 h-5 text-[#9CA3AF]" />
                         )}
                       </button>
                     </div>
 
+                    {/* Feature Flag Pills — clean #0D6EFD / #EFF6FF active state */}
                     <div className="flex flex-wrap gap-1.5">
                       {FLAG_LABELS.map((f) => {
                         const on = t.featureFlags[f.key];
@@ -216,10 +224,10 @@ export function TenantDirectoryGrid({
                             key={f.key}
                             type="button"
                             onClick={() => onToggleFeatureFlag(t.id || t.slug, f.key)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition ${
+                            className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition ${
                               on
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-slate-100 text-slate-500 border-slate-200'
+                                ? 'bg-[#EFF6FF] text-[#0D6EFD] border-[#BFDBFE]'
+                                : 'bg-[#F8FAFC] text-[#6B7280] border-[#E5E7EB]'
                             }`}
                           >
                             {f.label}: {on ? 'ON' : 'OFF'}
@@ -230,48 +238,76 @@ export function TenantDirectoryGrid({
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                  <Link
-                    href={`/m/${t.slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[40px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1 hover:bg-slate-100"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Menu</span>
-                  </Link>
-                  <div className="flex items-center gap-1.5">
+                {/* Footer Action Row: Open POS | Kitchen | Admin | Menu + Edit/Pause/Delete */}
+                <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1220] border-t border-[#F3F4F6] dark:border-[#1E293B] space-y-2">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    <Link
+                      href="/pos"
+                      className="h-8 rounded-lg bg-white border border-[#E5E7EB] text-[10.5px] font-semibold text-[#111827] inline-flex items-center justify-center gap-1 hover:border-[#BFDBFE] hover:text-[#0D6EFD] transition"
+                    >
+                      <CreditCard className="w-3 h-3 shrink-0" />
+                      <span className="truncate">POS</span>
+                    </Link>
+                    <Link
+                      href="/kitchen"
+                      className="h-8 rounded-lg bg-white border border-[#E5E7EB] text-[10.5px] font-semibold text-[#111827] inline-flex items-center justify-center gap-1 hover:border-[#BFDBFE] hover:text-[#0D6EFD] transition"
+                    >
+                      <ChefHat className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Kitchen</span>
+                    </Link>
+                    <Link
+                      href="/admin"
+                      className="h-8 rounded-lg bg-white border border-[#E5E7EB] text-[10.5px] font-semibold text-[#111827] inline-flex items-center justify-center gap-1 hover:border-[#BFDBFE] hover:text-[#0D6EFD] transition"
+                    >
+                      <Settings className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Admin</span>
+                    </Link>
+                    <Link
+                      href={`/m/${t.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-8 rounded-lg bg-white border border-[#E5E7EB] text-[10.5px] font-semibold text-[#0D6EFD] inline-flex items-center justify-center gap-1 hover:border-[#0D6EFD] hover:bg-[#EFF6FF] transition"
+                    >
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Menu</span>
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => onEdit(t)}
                       aria-label={`Edit ${t.name}`}
-                      className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center hover:bg-slate-100"
+                      title="Edit restaurant"
+                      className="w-8 h-8 rounded-full bg-white border border-[#E5E7EB] text-[#6B7280] flex items-center justify-center hover:border-[#BFDBFE] hover:text-[#0D6EFD] transition"
                     >
-                      <Pencil className="w-4 h-4" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestSuspendToggle(t)}
                       aria-label={t.isActive ? `Suspend ${t.name}` : `Reactivate ${t.name}`}
-                      className={`w-10 h-10 rounded-xl border flex items-center justify-center ${
+                      title={t.isActive ? 'Suspend' : 'Reactivate'}
+                      className={`w-8 h-8 rounded-full border flex items-center justify-center transition ${
                         t.isActive
-                          ? 'bg-amber-50 border-amber-200 text-amber-700'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          ? 'bg-white border-[#FDE68A] text-[#D97706] hover:bg-[#FEF3C7]/60'
+                          : 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7]/60'
                       }`}
                     >
                       {t.isActive ? (
-                        <PauseCircle className="w-4 h-4" />
+                        <PauseCircle className="w-3.5 h-3.5" />
                       ) : (
-                        <PlayCircle className="w-4 h-4" />
+                        <PlayCircle className="w-3.5 h-3.5" />
                       )}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestDelete(t)}
                       aria-label={`Delete ${t.name}`}
-                      className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center hover:bg-rose-100"
+                      title="Delete restaurant"
+                      className="w-8 h-8 rounded-full bg-white border border-[#FEE2E2] text-[#EF4444] flex items-center justify-center hover:bg-[#FEE2E2]/50 transition"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

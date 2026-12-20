@@ -108,7 +108,7 @@ export function AppShellRail({
   return (
     <aside
       aria-label="Primary workspace navigation"
-      className={`shrink-0 bg-[#0F172A] text-white border-e border-[#1E293B] flex flex-col justify-between ${
+      className={`shrink-0 bg-[#111827] text-white border-e border-[#1E293B] flex flex-col justify-between ${
         expanded ? 'w-56' : 'w-[72px]'
       } min-h-screen select-none ${className}`}
     >
@@ -140,9 +140,9 @@ export function AppShellRail({
                 title={item.label}
                 className={`group relative flex items-center ${
                   expanded ? 'gap-3 px-3 py-2.5 justify-start' : 'flex-col gap-1 py-2.5 px-1 justify-center'
-                } rounded-xl text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#10B981]/60 ${
+                } rounded-xl text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/60 ${
                   active
-                    ? 'bg-[#10B981] text-white shadow-sm'
+                    ? 'bg-[#0D6EFD] text-white shadow-sm'
                     : 'text-[#94A3B8] hover:text-white hover:bg-slate-800/80'
                 }`}
               >

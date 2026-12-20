@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Database, LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { RoleGate, useStaffSession } from '@/features/auth';
 import { TenantConfig, useTenant } from '@/features/tenants';
-import { AgencyFooter } from '@/shared/components/ui';
+import { BackOfficeShell } from '@/components/layout';
 import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
 import {
   AgencyStatsBar,
@@ -50,36 +50,28 @@ export default function AgencySuperAdminPage() {
 
   return (
     <RoleGate allowedRoles={['super_admin']}>
-      <div className="min-h-screen flex flex-col bg-[#F4F8FB]">
-        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#0B2559] text-white font-extrabold flex items-center justify-center shadow-sm">
-                KJ
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Karobar Jadeed Agency Hub
-                  </h1>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 text-white">
-                    <ShieldCheck className="w-3 h-3" /> Super Admin
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      dataSource === 'supabase'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-amber-50 text-amber-700 border border-amber-200'
-                    }`}
-                  >
-                    <Database className="w-3 h-3" />
-                    {dataSource === 'supabase' ? 'Supabase Connected' : 'Connecting…'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Multi-tenant provisioning, theme controls &amp; commercial packages
-                </p>
-              </div>
+      <BackOfficeShell>
+        <div className="space-y-5">
+          {/* Page Header Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[22px] font-bold text-[#111827] dark:text-white tracking-[-0.01em]">
+                Agency Hub
+              </h1>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE]">
+                <ShieldCheck className="w-3 h-3" />
+                Super Admin
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                  dataSource === 'supabase'
+                    ? 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]'
+                    : 'bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]'
+                }`}
+              >
+                <Database className="w-3 h-3" />
+                {dataSource === 'supabase' ? 'Supabase Connected' : 'Connecting…'}
+              </span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -89,10 +81,10 @@ export default function AgencySuperAdminPage() {
                   setEditingTenant(null);
                   setModalOpen(true);
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-[#059669] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
+                className="h-9 px-4 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-card transition"
               >
                 <Plus className="w-4 h-4" />
-                <span>Onboard Client Restaurant</span>
+                <span>Add Restaurant</span>
               </button>
               <button
                 type="button"
@@ -100,16 +92,14 @@ export default function AgencySuperAdminPage() {
                   void signOut().then(() => router.push('/login'));
                 }}
                 aria-label="Sign out"
-                className="min-h-[44px] px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-rose-100 transition"
+                className="h-9 px-3 rounded-lg border border-[#FEE2E2] text-[#DC2626] bg-white hover:bg-[#FEF2F2] text-xs font-semibold inline-flex items-center gap-1.5 transition"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           </div>
-        </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 space-y-6">
           {isLoading ? (
             <div className="space-y-5">
               <SkeletonState variant="kpis" count={3} />
@@ -141,9 +131,7 @@ export default function AgencySuperAdminPage() {
               />
             </>
           )}
-        </main>
-
-        <AgencyFooter />
+        </div>
 
         <TenantOnboardingModal
           open={modalOpen}
@@ -170,7 +158,7 @@ export default function AgencySuperAdminPage() {
             if (deleteTenant) void deleteTenant(t.id || t.slug);
           }}
         />
-      </div>
+      </BackOfficeShell>
     </RoleGate>
   );
 }

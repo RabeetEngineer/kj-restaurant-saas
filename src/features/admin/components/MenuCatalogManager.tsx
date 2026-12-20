@@ -243,7 +243,7 @@ export function MenuCatalogManager({
               onClick={openNewDishDrawer}
               className="px-4 min-h-[44px] rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
               style={{
-                backgroundColor: 'var(--tenant-primary, #0B2559)',
+                backgroundColor: '#0D6EFD',
                 color: 'var(--tenant-on-primary, #FFFFFF)',
               }}
             >
@@ -253,7 +253,7 @@ export function MenuCatalogManager({
             <button
               type="button"
               onClick={() => onSetAllAvailability(true)}
-              className="px-3 min-h-[44px] rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+              className="px-3 min-h-[44px] rounded-xl text-xs font-extrabold bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE] hover:bg-[#DBEAFE]"
             >
               All in stock
             </button>
@@ -377,7 +377,7 @@ export function MenuCatalogManager({
                     aria-pressed={item.available}
                     className={`flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl text-xs font-extrabold transition ${
                       item.available
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        ? 'bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE]'
                         : 'bg-rose-50 text-rose-700 border border-rose-200'
                     }`}
                   >
@@ -680,7 +680,7 @@ export function MenuCatalogManager({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-5 rounded-xl bg-brand-accent text-brand-on-accent text-xs font-extrabold shadow-sm"
+                className="min-h-[42px] px-5 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold shadow-card transition"
               >
                 {editingItem ? 'Save Dish Changes' : 'Create Dish'}
               </button>

@@ -34,19 +34,19 @@ export function BrandLogo({
   className = '',
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const displayName = tenantName?.trim() || 'Karobar Jadeed POS';
+  const displayName = tenantName?.trim() || 'Karobar Jadeed';
   const showImage = Boolean(logoUrl && logoUrl.trim() && !imgFailed);
   const sizing = SIZE_MAP[size];
 
-  const primaryTextClass = tone === 'dark' ? 'text-white' : 'text-slate-900 dark:text-white';
+  const primaryTextClass = tone === 'dark' ? 'text-white' : 'text-[#111827] dark:text-white';
   const mutedTextClass =
-    tone === 'dark' ? 'text-[#94A3B8]' : 'text-[#64748B] dark:text-[#94A3B8]';
+    tone === 'dark' ? 'text-[#94A3B8]' : 'text-[#6B7280] dark:text-[#94A3B8]';
 
   return (
     <div className={`inline-flex items-center gap-2.5 min-w-0 ${className}`}>
       {showImage ? (
         <div
-          className={`${sizing.box} shrink-0 overflow-hidden bg-white border border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-center shadow-sm`}
+          className={`${sizing.box} shrink-0 overflow-hidden bg-white border border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-center shadow-card`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -58,10 +58,14 @@ export function BrandLogo({
         </div>
       ) : (
         <div
-          aria-hidden="true"
-          className={`${sizing.box} shrink-0 bg-[#10B981] text-white font-extrabold tracking-tight flex items-center justify-center shadow-sm`}
+          className={`${sizing.box} shrink-0 bg-white border border-[#E5E7EB] p-0.5 flex items-center justify-center shadow-card overflow-hidden`}
         >
-          KJ
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/kj-mark.png"
+            alt="Karobar Jadeed"
+            className="w-full h-full object-contain"
+          />
         </div>
       )}
 

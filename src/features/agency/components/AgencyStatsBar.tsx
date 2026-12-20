@@ -16,44 +16,48 @@ export function AgencyStatsBar({ tenants }: AgencyStatsBarProps) {
     {
       label: 'Total Client Restaurants',
       value: tenants.length,
-      icon: <Building2 className="w-4 h-4" />,
-      bg: '#0B2559',
+      icon: Building2,
+      badgeClass: 'bg-[#EFF6FF] text-[#0D6EFD]',
     },
     {
       label: 'Active Storefronts',
       value: activeCount,
-      icon: <CheckCircle2 className="w-4 h-4" />,
-      bg: '#059669',
+      icon: CheckCircle2,
+      badgeClass: 'bg-[#DCFCE7] text-[#15803D]',
     },
     {
       label: 'Suspended',
       value: suspendedCount,
-      icon: <PauseCircle className="w-4 h-4" />,
-      bg: '#D97706',
+      icon: PauseCircle,
+      badgeClass: 'bg-[#FEF3C7] text-[#D97706]',
     },
   ];
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      {stats.map((s) => (
-        <div
-          key={s.label}
-          className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center justify-between"
-        >
-          <div>
-            <p className="text-xs font-bold text-slate-500">{s.label}</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
-              {s.value}
-            </p>
-          </div>
+      {stats.map((s) => {
+        const Icon = s.icon;
+        return (
           <div
-            className="w-10 h-10 rounded-xl text-white flex items-center justify-center"
-            style={{ backgroundColor: s.bg }}
+            key={s.label}
+            className="bg-white dark:bg-[#111A2E] rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] p-4 flex items-center justify-between shadow-card"
           >
-            {s.icon}
+            <div>
+              <p className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                {s.label}
+              </p>
+              <p className="text-2xl font-bold text-[#111827] dark:text-white mt-1 tabular-nums">
+                {s.value}
+              </p>
+            </div>
+            <div
+              className={`w-11 h-11 rounded-full ${s.badgeClass} flex items-center justify-center shrink-0`}
+            >
+              <Icon className="w-5 h-5" />
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

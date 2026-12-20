@@ -1,3 +1,4 @@
+export * from './AdminDashboardView';
 export * from './AdminKpiStrip';
 export * from './MenuCatalogManager';
 export * from './TableManagerCard';

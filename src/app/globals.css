@@ -4,35 +4,60 @@
 
 :root {
   /* White-label tenant storefront tokens */
-  --tenant-primary: #0B2559;
+  --tenant-primary: #0D6EFD;
   --tenant-on-primary: #FFFFFF;
-  --tenant-accent: #10B981;
+  --tenant-accent: #0D6EFD;
   --tenant-on-accent: #FFFFFF;
   --tenant-surface: #F8FAFC;
 
-  /* Karobar Jadeed POS v2 (Dreams POS v2) Design System */
-  --kj-rail: #0F172A;
-  --kj-canvas: #F8FAFC;
-  --kj-card: #FFFFFF;
-  --kj-border: #E2E8F0;
+  /* Karobar Jadeed Exact Light Blue & White Design System */
+  --color-brand: #0D6EFD;
+  --color-brand-hover: #0A58CA;
+  --color-brand-soft: #EFF6FF;
+  --color-brand-border: #BFDBFE;
+
+  --color-canvas: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F3F4F6;
+  --color-border: #E5E7EB;
+  --color-divider: #EDF2F7;
+
+  --color-text-primary: #111827;
+  --color-text-muted: #6B7280;
+
+  /* Semantic tokens */
+  --color-success: #16A34A;
+  --color-success-soft: #DCFCE7;
+  --color-warning: #F59E0B;
+  --color-warning-soft: #FEF3C7;
+  --color-danger: #EF4444;
+  --color-danger-soft: #FEE2E2;
+  --color-purple: #8B5CF6;
+  --color-purple-soft: #F3E8FF;
+  --color-kds-slate: #3B4A62;
+
+  /* Dark mode palette variables */
   --kj-dark-canvas: #0B1220;
   --kj-dark-card: #111A2E;
   --kj-dark-border: #1E293B;
-  --kj-emerald: #10B981;
-  --kj-emerald-hover: #059669;
-  --kj-warning: #F59E0B;
-  --kj-danger: #EF4444;
-  --kj-muted: #64748B;
   --kj-muted-dark: #94A3B8;
 
-  /* Semantic surface variables (light default) */
-  --kj-bg: var(--kj-canvas);
-  --kj-surface: var(--kj-card);
-  --kj-line: var(--kj-border);
-  --kj-text-muted: var(--kj-muted);
+  /* Active semantic aliases (light default) */
+  --kj-bg: var(--color-canvas);
+  --kj-surface: var(--color-surface);
+  --kj-line: var(--color-border);
+  --kj-text-muted: var(--color-text-muted);
 }
 
 .dark {
+  --color-canvas: #0B1220;
+  --color-surface: #111A2E;
+  --color-surface-subtle: #1E293B;
+  --color-border: #1E293B;
+  --color-divider: #1E293B;
+  --color-text-primary: #F8FAFC;
+  --color-text-muted: #94A3B8;
+
   --kj-bg: var(--kj-dark-canvas);
   --kj-surface: var(--kj-dark-card);
   --kj-line: var(--kj-dark-border);
@@ -40,11 +65,20 @@
 }
 
 html {
-  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
+  background-color: var(--color-canvas);
+  color: var(--color-text-primary);
 }
 
 h1, h2, h3, h4 {
   letter-spacing: -0.01em;
+}
+
+.kj-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px 0 rgba(17, 24, 39, 0.04);
 }
 
 html[dir='rtl'] .rtl-font-urdu,

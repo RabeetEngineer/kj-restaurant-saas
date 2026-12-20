@@ -1,4 +1,4 @@
-export * from './PosTopBar';
+export * from './PosRecentOrdersStrip';
 export * from './PosTableSelector';
 export * from './PosCatalogGrid';
 export * from './PosActiveBillPanel';

@@ -54,7 +54,7 @@ function buildStandeesHtml(tenant: TenantConfig, cards: StandeeCard[]): string {
 <style>
 @page { size: A4; margin: 10mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; }
+body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #111827; }
 .sheet { display: flex; flex-wrap: wrap; gap: 8mm; justify-content: center; }
 .card { width: 88mm; height: 128mm; border: 1.5px solid ${tenant.primary}; border-radius: 6mm; overflow: hidden; text-align: center; page-break-inside: avoid; break-inside: avoid; display: flex; flex-direction: column; align-items: center; }
 .top { width: 100%; background: ${tenant.primary}; color: #fff; padding: 5mm 4mm 4mm; }

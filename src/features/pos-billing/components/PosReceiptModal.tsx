@@ -35,19 +35,23 @@ export function PosReceiptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Thermal receipt"
+      onClick={onClose}
     >
-      <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 my-auto">
+      <div
+        className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] my-auto max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-extrabold text-slate-900">Bill Settled — Receipt</h3>
+          <h3 className="text-sm font-bold text-[#111827]">Bill Settled — Receipt</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close receipt"
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"
+            className="w-9 h-9 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827] flex items-center justify-center transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -154,7 +158,7 @@ export function PosReceiptModal({
             href={receiptWhatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5"
+            className="min-h-[44px] rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-extrabold text-xs flex items-center justify-center gap-1.5"
           >
             <MessageSquare className="w-3.5 h-3.5" /> WhatsApp Receipt
           </a>
@@ -162,11 +166,7 @@ export function PosReceiptModal({
         <button
           type="button"
           onClick={onDone}
-          className="mt-2 w-full min-h-[44px] rounded-xl font-extrabold text-xs"
-          style={{
-            backgroundColor: 'var(--tenant-primary, #0B2559)',
-            color: 'var(--tenant-on-primary, #FFFFFF)',
-          }}
+          className="mt-2 w-full min-h-[42px] rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white font-semibold text-xs transition shadow-card"
         >
           Done
         </button>

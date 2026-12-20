@@ -17,7 +17,7 @@ import {
 } from '@/features/orders';
 import { supabase } from '@/shared/lib/supabase';
 import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
-import type { PaymentMethod, SettledReceiptOrder } from './types';
+import type { PaymentMethod, PosOrderType, PosViewTab, SettledReceiptOrder } from './types';
 import {
   buildWhatsAppUrl,
   calculatePosBillSummary,
@@ -25,14 +25,12 @@ import {
   normalizeWhatsAppNumber,
 } from './utils';
 import {
-  PosTopBar,
+  PosRecentOrdersStrip,
   PosCatalogGrid,
   PosActiveBillPanel,
   PosTablesView,
   SplitBillModal,
   PosReceiptModal,
-  type PosOrderType,
-  type PosViewTab,
 } from './components';
 
 function isUuid(id?: string): id is string {
@@ -45,7 +43,7 @@ export function PosTerminal() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const { tenant, featureFlags, getItemPrice, formatMoney, triggerToast } = useTenant();
-  const { staffUserId, fullName, email } = useStaffSession();
+  const { staffUserId } = useStaffSession();
   const {
     menu,
     categories,
@@ -550,12 +548,62 @@ export function PosTerminal() {
     [tables, orders, getItemPrice]
   );
 
-  const activeOrdersCount = useMemo(
-    () => orders.filter((o) => o.status !== 'completed').length,
-    [orders]
-  );
+  const draftOrderNumber = useMemo(() => nextOrderId(orders), [orders]);
 
-  const cashierName = fullName || email || 'Cashier';
+  const handleChangeDishQty = (item: MenuItem, delta: number) => {
+    if (!bill) {
+      if (delta > 0) void addToBill(item);
+      return;
+    }
+    const existingLine = bill.items.find((line) => line.id === item.id);
+    if (existingLine) {
+      void changeQty(existingLine.lineKey ?? existingLine.id, delta);
+    } else if (delta > 0) {
+      void addToBill(item);
+    }
+  };
+
+  const handleCancelCurrentOrder = async () => {
+    if (!bill) return;
+    const prevOrders = orders;
+    const ids = new Set(tableOrders.map((o) => o.id));
+    setOrders((prev) => prev.filter((o) => !ids.has(o.id)));
+    triggerToast('Order Cleared', `Draft order for ${posSelectedTable} cancelled.`, 'warning');
+
+    if (supabase && isUuid(tenant.id)) {
+      const dbOrderIds = tableOrders.map((o) => o.dbId).filter(isUuid);
+      if (dbOrderIds.length > 0) {
+        const { error: delErr } = await supabase
+          .from('orders')
+          .delete()
+          .eq('restaurant_id', tenant.id)
+          .in('id', dbOrderIds);
+        if (delErr) {
+          setOrders(prevOrders);
+          triggerToast('Cancel Failed', delErr.message, 'error');
+        }
+      }
+    }
+  };
+
+  const handlePrintCurrentBill = () => {
+    if (!bill) return;
+    const nowDate = new Date();
+    setReceipt({
+      ...bill,
+      ...summary,
+      paymentMethod,
+      settledAt: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      settledDate: nowDate.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      discountPercent,
+      taxApplied: applyTax,
+      serviceApplied: applyService,
+    });
+  };
 
   if (menuLoading || ordersLoading) {
     return (
@@ -580,22 +628,9 @@ export function PosTerminal() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFC] dark:bg-[#0B1220]">
-      <PosTopBar
-        tenant={tenant}
-        cashierName={cashierName}
-        orderType={orderType}
-        onOrderTypeChange={handleOrderTypeChange}
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        query={query}
-        onQueryChange={setQuery}
-        searchInputRef={searchInputRef}
-        activeOrdersCount={activeOrdersCount}
-      />
-
-      <main className="flex-1 p-3 sm:p-5">
-        {activeTab === 'tables' ? (
+    <div className="flex flex-col flex-1 min-h-[calc(100vh-4rem)] bg-[#F8FAFC] dark:bg-[#0B1220]">
+      {activeTab === 'tables' ? (
+        <div className="p-4 lg:p-5">
           <PosTablesView
             floor={floor}
             orders={orders}
@@ -618,70 +653,90 @@ export function PosTerminal() {
             getItemPrice={getItemPrice}
             formatMoney={formatMoney}
           />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-8">
-              <PosCatalogGrid
-                tenant={tenant}
-                posSelectedTable={posSelectedTable}
-                query={query}
-                onQueryChange={setQuery}
-                allMenu={menu}
-                categories={categories}
-                categoryRecords={categoryRecords}
-                category={category}
-                onCategoryChange={setCategory}
-                menuFiltered={menuFiltered}
-                itemQuantities={itemQuantities}
-                isUrdu={isUrdu}
-                hasOptions={hasOptions}
-                getItemPrice={getItemPrice}
-                formatMoney={formatMoney}
-                onSelectDish={(item) =>
-                  hasOptions(item) ? setCustomizing(item) : void addToBill(item)
-                }
-              />
-            </div>
+        </div>
+      ) : (
+        <div className="flex flex-col lg:flex-row flex-1 min-h-[calc(100vh-4rem)]">
+          {/* Left Main Column */}
+          <div className="flex-1 min-w-0 p-4 lg:p-5 space-y-5 bg-[#F8FAFC] dark:bg-[#0B1220]">
+            <PosRecentOrdersStrip
+              orders={orders}
+              onSelectOrder={(order) => {
+                if (order.table) setPosSelectedTable(order.table);
+              }}
+            />
 
-            <div className="lg:col-span-4">
-              <PosActiveBillPanel
-                tenant={tenant}
-                orderType={orderType}
-                tables={tables}
-                posSelectedTable={posSelectedTable}
-                onSelectTable={setPosSelectedTable}
-                tableOrders={tableOrders}
-                bill={bill}
-                summary={summary}
-                discountPercent={discountPercent}
-                onDiscountChange={setDiscountPercent}
-                applyTax={applyTax}
-                onToggleTax={() => setApplyTax((v) => !v)}
-                applyService={applyService}
-                onToggleService={() => setApplyService((v) => !v)}
-                paymentMethod={paymentMethod}
-                onPaymentMethodChange={setPaymentMethod}
-                guestPhone={guestPhone}
-                onGuestPhoneChange={setGuestPhone}
-                whatsAppBillUrl={whatsAppBillUrl}
-                enableSplitBill={featureFlags.enable_split_bill}
-                onOpenSplitBill={() => setSplitOpen(true)}
-                onHoldOrder={handleHoldOrder}
-                onChangeQty={(key, d) => void changeQty(key, d)}
-                onRemoveLine={(key, qty) => void changeQty(key, -qty)}
-                onSettle={() => void settle()}
-                getItemPrice={getItemPrice}
-                formatMoney={formatMoney}
-              />
-            </div>
+            <PosCatalogGrid
+              tenant={tenant}
+              posSelectedTable={posSelectedTable}
+              query={query}
+              onQueryChange={setQuery}
+              allMenu={menu}
+              categories={categories}
+              categoryRecords={categoryRecords}
+              category={category}
+              onCategoryChange={setCategory}
+              menuFiltered={menuFiltered}
+              itemQuantities={itemQuantities}
+              isUrdu={isUrdu}
+              hasOptions={hasOptions}
+              getItemPrice={getItemPrice}
+              formatMoney={formatMoney}
+              onSelectDish={(item) =>
+                hasOptions(item) ? setCustomizing(item) : void addToBill(item)
+              }
+              onChangeDishQty={handleChangeDishQty}
+              onRefresh={() => {
+                refetchMenu();
+                refetchOrders();
+              }}
+            />
           </div>
-        )}
-      </main>
+
+          {/* Right Sticky Cart Panel */}
+          <PosActiveBillPanel
+            tenant={tenant}
+            orderType={orderType}
+            onOrderTypeChange={handleOrderTypeChange}
+            tables={tables}
+            posSelectedTable={posSelectedTable}
+            onSelectTable={setPosSelectedTable}
+            tableOrders={tableOrders}
+            bill={bill}
+            draftOrderNumber={draftOrderNumber}
+            allMenu={menu}
+            summary={summary}
+            discountPercent={discountPercent}
+            onDiscountChange={setDiscountPercent}
+            applyTax={applyTax}
+            onToggleTax={() => setApplyTax((v) => !v)}
+            applyService={applyService}
+            onToggleService={() => setApplyService((v) => !v)}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
+            guestPhone={guestPhone}
+            onGuestPhoneChange={setGuestPhone}
+            whatsAppBillUrl={whatsAppBillUrl}
+            enableSplitBill={featureFlags.enable_split_bill}
+            onOpenSplitBill={() => setSplitOpen(true)}
+            onHoldOrder={handleHoldOrder}
+            onCancelOrder={() => void handleCancelCurrentOrder()}
+            onVoidOrder={() => void handleCancelCurrentOrder()}
+            onPrintBill={handlePrintCurrentBill}
+            onOpenTransactions={() => router.push('/orders')}
+            onChangeQty={(key, d) => void changeQty(key, d)}
+            onRemoveLine={(key, qty) => void changeQty(key, -qty)}
+            onSettle={() => void settle()}
+            getItemPrice={getItemPrice}
+            formatMoney={formatMoney}
+          />
+        </div>
+      )}
 
       {customizing && (
         <ItemCustomizerModal
           key={customizing.id}
           item={customizing}
+          variant="pos"
           confirmLabel={`Add to ${posSelectedTable}`}
           onConfirm={(item, options) => void addToBill(item, options)}
           onClose={() => setCustomizing(null)}

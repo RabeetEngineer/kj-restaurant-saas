@@ -1,560 +1,556 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChefHat,
-  Bell,
-  BellRing,
-  Volume2,
-  VolumeX,
-  Clock,
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  RotateCcw,
-  X,
+  ChefHat,
+  Clock,
+  Info,
+  Pause,
+  Play,
+  Printer,
+  RefreshCw,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 import { useTenant } from '@/features/tenants';
 import { useOrders } from './OrdersContext';
-import { Order, OrderStatus } from './types';
+import type { Order } from './types';
 import { getOrderAgeMinutes } from './utils';
-import { playLateWarning, playNewTicketChime, unlockAlertAudio } from './alerts';
+import { playNewTicketChime } from './alerts';
 import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
+import { getPrintAdapter } from '@/shared/lib/print';
 
-const LATE_AFTER_MINUTES = 15;
-const FLASH_MS = 12000;
-const BANNER_MS = 9000;
-const UNDO_MS = 5000;
+type KdsBucket = 'all' | 'new' | 'in_kitchen' | 'delayed' | 'completed';
 
-type KdsFilter = 'all' | 'pending' | 'preparing' | 'ready';
+const TARGET_PREP_MINS = 20;
+const DELAYED_AFTER_MINS = 20;
 
-interface UndoAction {
-  orderId: string;
-  previousStatus: OrderStatus;
-  nextStatus: OrderStatus;
+const BUCKET_META: Record<
+  Exclude<KdsBucket, 'all'>,
+  {
+    label: string;
+    headerBg: string;
+    iconColor: string;
+    badgeBg: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  new: {
+    label: 'New Order',
+    headerBg: 'bg-[#3B4A62]',
+    iconColor: 'text-[#3B4A62]',
+    badgeBg: 'bg-[#3B4A62]',
+    icon: Sparkles,
+  },
+  in_kitchen: {
+    label: 'In Kitchen',
+    headerBg: 'bg-[#F59E0B]',
+    iconColor: 'text-[#F59E0B]',
+    badgeBg: 'bg-[#F59E0B]',
+    icon: ChefHat,
+  },
+  delayed: {
+    label: 'Delayed',
+    headerBg: 'bg-[#EF4444]',
+    iconColor: 'text-[#EF4444]',
+    badgeBg: 'bg-[#EF4444]',
+    icon: AlertTriangle,
+  },
+  completed: {
+    label: 'Completed',
+    headerBg: 'bg-[#16A34A]',
+    iconColor: 'text-[#16A34A]',
+    badgeBg: 'bg-[#16A34A]',
+    icon: CheckCircle2,
+  },
+};
+
+function classifyBucket(order: Order, nowMs: number): Exclude<KdsBucket, 'all'> {
+  if (order.status === 'completed' || order.status === 'ready') return 'completed';
+  const age = getOrderAgeMinutes(order, nowMs);
+  if (age > DELAYED_AFTER_MINS) return 'delayed';
+  if (order.status === 'preparing') return 'in_kitchen';
+  return 'new';
+}
+
+function deriveTokenNo(order: Order, idx: number): string {
+  const digits = order.id.replace(/\D/g, '');
+  if (digits.length >= 2) return digits.slice(-2);
+  return String(idx + 1).padStart(2, '0');
+}
+
+function inferVeg(name: string): boolean {
+  const hay = name.toLowerCase();
+  const nonVegTerms = [
+    'chicken',
+    'beef',
+    'mutton',
+    'fish',
+    'prawn',
+    'tikka',
+    'karahi',
+    'kebab',
+    'bbq',
+    'biryani',
+    'burger',
+    'steak',
+    'seekh',
+    'boti',
+  ];
+  return !nonVegTerms.some((t) => hay.includes(t));
+}
+
+function formatTimer(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatTimestamp(order: Order): string {
+  if (order.createdAt) {
+    return new Date(order.createdAt).toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  }
+  return `${order.createdAtMinutesAgo ?? 0} mins ago`;
+}
+
+function formatOrderType(order: Order): string {
+  if (order.orderType === 'Takeaway') return 'Take Away';
+  if (order.orderType === 'Delivery') return 'Delivery';
+  return 'Dine In';
+}
+
+function buildKitchenTicketHtml(tenantName: string, order: Order, token: string): string {
+  const itemsHtml = order.items
+    .map(
+      (i) =>
+        `<div style="display:flex;justify-content:space-between;margin:4px 0;font-size:13px;">
+          <span>${i.name}${i.selectedPortion ? ` (${i.selectedPortion})` : ''}</span>
+          <strong>x${i.qty}</strong>
+        </div>`
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>KOT #${order.id}</title></head>
+  <body style="font-family:monospace;max-width:280px;margin:0 auto;padding:12px;">
+    <h2 style="text-align:center;margin:0 0 4px;">${tenantName}</h2>
+    <p style="text-align:center;margin:0 0 8px;font-size:12px;">KITCHEN ORDER TICKET</p>
+    <hr />
+    <p style="margin:4px 0;font-size:12px;"><strong>Order:</strong> #${order.id} &nbsp; <strong>Token:</strong> ${token}</p>
+    <p style="margin:4px 0;font-size:12px;"><strong>Type:</strong> ${formatOrderType(order)} ${order.table ? `(${order.table})` : ''}</p>
+    <p style="margin:4px 0;font-size:12px;"><strong>Guest:</strong> ${order.customerName || 'Walk-in Guest'}</p>
+    <hr />
+    ${itemsHtml}
+    ${order.notes ? `<hr /><p style="font-size:12px;"><strong>Notes:</strong> ${order.notes}</p>` : ''}
+    <hr />
+    <p style="text-align:center;font-size:11px;">Powered by Karobar Jadeed</p>
+  </body>
+</html>`;
 }
 
 export function KitchenDisplay() {
-  const { tenant } = useTenant();
+  const { tenant, triggerToast } = useTenant();
   const { orders, isLoading, error, refetch, advanceOrderStatus } = useOrders();
 
-  const [filter, setFilter] = useState<KdsFilter>('all');
-  const [now, setNow] = useState<number | null>(null);
-  const [soundOn, setSoundOn] = useState<boolean>(false);
-  const [soundBlocked, setSoundBlocked] = useState<boolean>(false);
-  const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
-  const [banner, setBanner] = useState<string | null>(null);
-  const [showServed, setShowServed] = useState<boolean>(false);
-  const [undoAction, setUndoAction] = useState<UndoAction | null>(null);
+  const [filter, setFilter] = useState<KdsBucket>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [runningTimers, setRunningTimers] = useState<Record<string, boolean>>({});
+  const [elapsedSeconds, setElapsedSeconds] = useState<Record<string, number>>({});
 
-  const soundOnRef = useRef(soundOn);
-  soundOnRef.current = soundOn;
-  const timers = useRef<number[]>([]);
-  const undoTimer = useRef<number | null>(null);
   const announcedIdsRef = useRef<Set<string>>(new Set());
-  const lateAnnounced = useRef<Set<string>>(new Set());
   const initialSyncedTenant = useRef<string>('');
 
-  // Reset per-tenant KDS tracking when restaurant switches
+  // Sync per-tenant chime tracking
   useEffect(() => {
     if (initialSyncedTenant.current !== tenant.id) {
       initialSyncedTenant.current = tenant.id;
       announcedIdsRef.current = new Set(orders.map((o) => o.id));
-      lateAnnounced.current = new Set();
     }
   }, [tenant.id, orders]);
 
-  useEffect(() => {
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 15000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(
-    () => () => {
-      timers.current.forEach((t) => window.clearTimeout(t));
-      timers.current = [];
-      if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    },
-    []
-  );
-
-  const chime = useCallback((fn: () => boolean) => {
-    if (!soundOnRef.current) return;
-    setSoundBlocked(!fn());
-  }, []);
-
-  // Visual + sound alert whenever a brand-new ticket lands on the board.
   useEffect(() => {
     if (isLoading) return;
     const fresh = orders.filter((o) => !announcedIdsRef.current.has(o.id));
     if (fresh.length === 0) return;
     fresh.forEach((o) => announcedIdsRef.current.add(o.id));
+    if (fresh.some((o) => o.status === 'pending')) {
+      playNewTicketChime();
+    }
+  }, [orders, isLoading]);
 
-    const pending = fresh.filter((o) => o.status === 'pending');
-    if (pending.length === 0) return;
-
-    const ids = pending.map((o) => o.id);
-    setFlashIds((prev) => new Set([...Array.from(prev), ...ids]));
-    setBanner(
-      pending.length === 1
-        ? `New ticket ${pending[0].id} • ${pending[0].table}`
-        : `${pending.length} new tickets: ${pending.map((o) => o.table).join(', ')}`
-    );
-    chime(playNewTicketChime);
-
-    timers.current.push(
-      window.setTimeout(() => {
-        setFlashIds((prev) => {
-          const next = new Set(prev);
-          ids.forEach((id) => next.delete(id));
-          return next;
-        });
-      }, FLASH_MS),
-      window.setTimeout(() => setBanner(null), BANNER_MS)
-    );
-  }, [orders, isLoading, chime]);
-
+  // 1-second tick for active kitchen timers + minute drift
   useEffect(() => {
-    if (now === null) return;
-    const newlyLate = orders.filter(
-      (o) =>
-        (o.status === 'pending' || o.status === 'preparing') &&
-        getOrderAgeMinutes(o, now) >= LATE_AFTER_MINUTES &&
-        !lateAnnounced.current.has(o.id)
-    );
-    if (newlyLate.length === 0) return;
-    newlyLate.forEach((o) => lateAnnounced.current.add(o.id));
-    chime(playLateWarning);
-  }, [now, orders, chime]);
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+      setElapsedSeconds((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const [orderId, isRunning] of Object.entries(runningTimers)) {
+          if (isRunning) {
+            next[orderId] = (next[orderId] || 0) + 1;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [runningTimers]);
 
-  const handleAdvanceWithUndo = (order: Order, nextStatus: OrderStatus) => {
-    advanceOrderStatus(order.id, nextStatus);
-    if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    setUndoAction({
-      orderId: order.id,
-      previousStatus: order.status,
-      nextStatus,
+  // Count tickets per bucket
+  const counts = useMemo(() => {
+    const map = { new: 0, in_kitchen: 0, delayed: 0, completed: 0 };
+    for (const order of orders) {
+      const b = classifyBucket(order, nowMs);
+      map[b] += 1;
+    }
+    return map;
+  }, [orders, nowMs]);
+
+  const filteredTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return orders.filter((order, idx) => {
+      const bucket = classifyBucket(order, nowMs);
+      if (filter !== 'all' && bucket !== filter) return false;
+      if (!q) return true;
+      const token = deriveTokenNo(order, idx);
+      return (
+        order.id.toLowerCase().includes(q) ||
+        token.toLowerCase().includes(q) ||
+        (order.customerName || '').toLowerCase().includes(q) ||
+        (order.table || '').toLowerCase().includes(q) ||
+        order.items.some((i) => i.name.toLowerCase().includes(q))
+      );
     });
-    undoTimer.current = window.setTimeout(() => {
-      setUndoAction(null);
-    }, UNDO_MS);
-  };
+  }, [orders, filter, searchQuery, nowMs]);
 
-  const handleUndo = () => {
-    if (!undoAction) return;
-    if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    advanceOrderStatus(undoAction.orderId, undoAction.previousStatus);
-    setUndoAction(null);
-  };
+  const handleToggleTimer = (order: Order) => {
+    const bucket = classifyBucket(order, nowMs);
+    const currentlyRunning = Boolean(runningTimers[order.id]);
 
-  const toggleSound = () => {
-    if (soundOn) {
-      setSoundOn(false);
-      setSoundBlocked(false);
-      return;
+    if (!currentlyRunning && bucket === 'new') {
+      advanceOrderStatus(order.id, 'preparing');
     }
-    const ok = unlockAlertAudio();
-    setSoundOn(true);
-    setSoundBlocked(!ok);
-    if (ok) playNewTicketChime();
+
+    setRunningTimers((prev) => ({
+      ...prev,
+      [order.id]: !currentlyRunning,
+    }));
   };
 
-  const isLate = (o: Order) =>
-    (o.status === 'pending' || o.status === 'preparing') &&
-    getOrderAgeMinutes(o, now) >= LATE_AFTER_MINUTES;
+  const handleMarkDone = (order: Order) => {
+    setRunningTimers((prev) => ({ ...prev, [order.id]: false }));
+    advanceOrderStatus(order.id, 'completed');
+    triggerToast(`Order #${order.id} Completed`, 'Ticket marked as done.');
+  };
 
-  const active = useMemo(
-    () =>
-      orders
-        .filter((o) => o.status !== 'completed')
-        .sort((a, b) => {
-          const ra = a.status === 'ready' ? 1 : 0;
-          const rb = b.status === 'ready' ? 1 : 0;
-          if (ra !== rb) return ra - rb;
-          return (a.createdAt ?? 0) - (b.createdAt ?? 0);
-        }),
-    [orders]
-  );
-
-  const counts = useMemo(
-    () => ({
-      all: active.length,
-      pending: active.filter((o) => o.status === 'pending').length,
-      preparing: active.filter((o) => o.status === 'preparing').length,
-      ready: active.filter((o) => o.status === 'ready').length,
-      late: active.filter(isLate).length,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [active, now]
-  );
-
-  const served = useMemo(
-    () =>
-      orders
-        .filter((o) => o.status === 'completed')
-        .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-        .slice(0, 6),
-    [orders]
-  );
-
-  const visible = active.filter((o) => filter === 'all' || o.status === filter);
-
-  const styleFor = (status: OrderStatus) => {
-    switch (status) {
-      case 'pending':
-        return {
-          badge: 'bg-amber-100 text-amber-800 border-amber-300',
-          header: '#D97706',
-          label: 'NEW TICKET',
-        };
-      case 'preparing':
-        return {
-          badge: 'bg-sky-100 text-sky-800 border-sky-300',
-          header: tenant.primary,
-          label: 'COOKING',
-        };
-      case 'ready':
-        return {
-          badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-          header: tenant.accent,
-          label: 'READY TO SERVE',
-        };
-      default:
-        return {
-          badge: 'bg-slate-100 text-slate-700 border-slate-300',
-          header: tenant.primary,
-          label: 'SERVED',
-        };
+  const handlePrintOrder = async (order: Order, token: string) => {
+    const html = buildKitchenTicketHtml(tenant?.name || 'Karobar Jadeed', order, token);
+    try {
+      await getPrintAdapter().printHtml(html, `KOT-${order.id}`);
+    } catch {
+      window.print();
     }
   };
-
-  const filters: { id: KdsFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'All Tickets', count: counts.all },
-    { id: 'pending', label: 'New', count: counts.pending },
-    { id: 'preparing', label: 'Cooking', count: counts.preparing },
-    { id: 'ready', label: 'Ready', count: counts.ready },
-  ];
 
   if (isLoading) {
-    return <SkeletonState variant="tickets" count={3} />;
+    return <SkeletonState variant="cards" count={6} />;
   }
 
   if (error) {
     return <ErrorState message={error} onRetry={refetch} />;
   }
 
+  const counterPills: Array<{ id: Exclude<KdsBucket, 'all'>; count: number }> = [
+    { id: 'new', count: counts.new },
+    { id: 'in_kitchen', count: counts.in_kitchen },
+    { id: 'delayed', count: counts.delayed },
+    { id: 'completed', count: counts.completed },
+  ];
+
   return (
-    <div className="space-y-5">
-      {banner && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-amber-500 text-white px-4 py-3 shadow-lg animate-pulse"
-        >
-          <span className="flex items-center gap-2 text-sm font-extrabold">
-            <BellRing className="w-5 h-5" /> {banner}
-          </span>
+    <div className="space-y-4">
+      {/* 1. Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-[22px] font-bold text-[#111827] dark:text-white tracking-[-0.01em]">
+            Kitchen
+          </h1>
           <button
             type="button"
-            onClick={() => setBanner(null)}
-            aria-label="Dismiss alert"
-            className="w-9 h-9 rounded-lg hover:bg-white/20 flex items-center justify-center"
+            onClick={() => refetch()}
+            title="Refresh kitchen tickets"
+            aria-label="Refresh kitchen tickets"
+            className="w-9 h-9 rounded-full border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#0D6EFD] hover:border-[#BFDBFE] flex items-center justify-center transition shadow-sm"
           >
-            <X className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" />
           </button>
         </div>
-      )}
 
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm"
-              style={{
-                backgroundColor: 'var(--tenant-primary, #0B2559)',
-                color: 'var(--tenant-on-primary, #FFFFFF)',
-              }}
-            >
-              <ChefHat className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-extrabold text-slate-900">
-                  Live Kitchen Display (KDS)
-                </h2>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <Bell className="w-3 h-3" /> Real-Time Sync On
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                Oldest tickets first. Progress each ticket Pending → Cooking → Ready → Served.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-pressed={soundOn}
-              className={`flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-extrabold border transition ${
-                soundOn
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
-              }`}
-            >
-              {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              <span>{soundOn ? 'Sound alerts on' : 'Enable sound alerts'}</span>
-            </button>
-
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl overflow-x-auto no-scrollbar">
-              {filters.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={`px-3 min-h-[40px] rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
-                    filter === f.id
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>{f.label}</span>
-                  <span className="text-[10px] font-extrabold px-1.5 rounded-full bg-slate-200 text-slate-700 tabular-nums">
-                    {f.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {soundBlocked && (
-          <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            Your browser blocked audio. Click &quot;Sound alerts on&quot; twice (off, then on) to allow sound.
-          </p>
-        )}
-
-        {counts.late > 0 && (
-          <p className="flex items-center gap-2 text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              {counts.late} ticket{counts.late > 1 ? 's are' : ' is'} running late (over{' '}
-              {LATE_AFTER_MINUTES} min).
-            </span>
-          </p>
-        )}
-      </div>
-
-      {visible.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-dashed border-slate-300 py-16 text-center px-4">
-          <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
-          <p className="text-sm font-extrabold text-slate-800">All caught up!</p>
-          <p className="text-xs text-slate-500">
-            New customer and counter orders appear here instantly.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {visible.map((order) => {
-            const st = styleFor(order.status);
-            const age = getOrderAgeMinutes(order, now);
-            const late = isLate(order);
-            const flashing = flashIds.has(order.id);
-            const itemCount = order.items.reduce((s, i) => s + i.qty, 0);
-
+        {/* 4 Rounded Pill Status Counter Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {counterPills.map((pill) => {
+            const meta = BUCKET_META[pill.id];
+            const Icon = meta.icon;
+            const active = filter === pill.id;
             return (
-              <div
-                key={order.id}
-                className={`bg-white rounded-3xl border shadow-sm overflow-hidden flex flex-col justify-between transition-shadow ${
-                  flashing
-                    ? 'ring-4 ring-amber-400 border-amber-300 animate-pulse'
-                    : late
-                    ? 'ring-2 ring-rose-400 border-rose-300'
-                    : 'border-slate-200'
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setFilter((prev) => (prev === pill.id ? 'all' : pill.id))}
+                className={`rounded-full border bg-white dark:bg-[#111A2E] px-2.5 py-1.5 flex items-center gap-2.5 shadow-sm transition ${
+                  active
+                    ? 'border-[#0D6EFD] ring-1 ring-[#0D6EFD]/25'
+                    : 'border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#0D6EFD]'
                 }`}
               >
-                <div>
-                  <div
-                    className="px-4 py-3 text-white flex items-center justify-between"
-                    style={{ backgroundColor: late ? '#BE123C' : st.header }}
-                  >
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider opacity-85">
-                        {order.id} • {order.orderType}
-                      </span>
-                      <h3 className="text-lg font-extrabold">{order.table}</h3>
-                    </div>
-                    <div className="text-right">
-                      <span className="inline-flex items-center gap-1 bg-black/20 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">
-                        <Clock className="w-3.5 h-3.5" />
-                        {age === 0 ? 'Just now' : `${age}m`}
-                      </span>
-                      <p className="text-[11px] mt-1 opacity-90">{order.customerName}</p>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${st.badge}`}
-                        >
-                          {st.label}
-                        </span>
-                        {flashing && (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-white">
-                            NEW
-                          </span>
-                        )}
-                        {late && (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">
-                            LATE
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-400 tabular-nums">
-                        {itemCount} Items
-                      </span>
-                    </div>
-
-                    <ul className="divide-y divide-slate-100">
-                      {order.items.map((item) => (
-                        <li
-                          key={item.lineKey ?? item.id}
-                          className="py-2 flex items-start gap-2.5"
-                        >
-                          <span
-                            className="w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
-                            style={{
-                              backgroundColor: 'var(--tenant-primary, #0B2559)',
-                              color: 'var(--tenant-on-primary, #FFFFFF)',
-                            }}
-                          >
-                            {item.qty}
-                          </span>
-                          <span className="text-sm font-bold text-slate-800 leading-snug">
-                            {item.name}
-                            {item.selectedPortion && (
-                              <span className="ml-1.5 text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 align-middle">
-                                {item.selectedPortion}
-                              </span>
-                            )}
-                            {item.selectedAddons && item.selectedAddons.length > 0 && (
-                              <span className="block text-[11px] font-semibold text-emerald-700 mt-0.5">
-                                + {item.selectedAddons.join(', ')}
-                              </span>
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    {order.notes && (
-                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2">
-                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <p className="text-xs font-semibold text-amber-900">
-                          Note: {order.notes}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-50 border-t border-slate-100">
-                  {order.status === 'pending' && (
-                    <button
-                      type="button"
-                      onClick={() => handleAdvanceWithUndo(order, 'preparing')}
-                      className="w-full min-h-[44px] rounded-xl font-extrabold text-xs shadow-sm transition hover:opacity-95"
-                      style={{
-                        backgroundColor: 'var(--tenant-primary, #0B2559)',
-                        color: 'var(--tenant-on-primary, #FFFFFF)',
-                      }}
-                    >
-                      Start Cooking →
-                    </button>
-                  )}
-                  {order.status === 'preparing' && (
-                    <button
-                      type="button"
-                      onClick={() => handleAdvanceWithUndo(order, 'ready')}
-                      className="w-full min-h-[44px] rounded-xl font-extrabold text-xs shadow-sm transition hover:opacity-95"
-                      style={{
-                        backgroundColor: 'var(--tenant-accent, #059669)',
-                        color: 'var(--tenant-on-accent, #FFFFFF)',
-                      }}
-                    >
-                      Mark Order Ready ✓
-                    </button>
-                  )}
-                  {order.status === 'ready' && (
-                    <button
-                      type="button"
-                      onClick={() => handleAdvanceWithUndo(order, 'completed')}
-                      className="w-full min-h-[44px] rounded-xl bg-slate-800 text-white font-extrabold text-xs shadow-sm hover:bg-slate-900 transition"
-                    >
-                      Confirm Served to Table
-                    </button>
-                  )}
-                </div>
-              </div>
+                <span
+                  className={`w-7 h-7 rounded-full ${meta.badgeBg} text-white flex items-center justify-center shrink-0`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
+                <span className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] whitespace-nowrap">
+                  {meta.label}
+                </span>
+                <span className="text-sm font-bold text-[#111827] dark:text-white tabular-nums pr-1">
+                  {String(pill.count).padStart(2, '0')}
+                </span>
+              </button>
             );
           })}
         </div>
-      )}
+      </div>
 
-      {served.length > 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4">
-          <button
-            type="button"
-            onClick={() => setShowServed((v) => !v)}
-            className="w-full min-h-[44px] flex items-center justify-between text-xs font-extrabold text-slate-700"
-          >
-            <span>Recently served ({served.length})</span>
-            <span className="text-slate-400">{showServed ? 'Hide' : 'Show'}</span>
-          </button>
-          {showServed && (
-            <ul className="mt-3 divide-y divide-slate-100">
-              {served.map((o) => (
-                <li
-                  key={o.id}
-                  className="py-2 flex items-center justify-between gap-3 text-xs"
-                >
-                  <span className="font-bold text-slate-700">
-                    {o.id} • {o.table} • {o.items.reduce((s, i) => s + i.qty, 0)} items
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => advanceOrderStatus(o.id, 'ready')}
-                    className="flex items-center gap-1 px-3 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Recall to Ready
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* 2. Search Bar Row */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="relative w-full max-w-[260px]">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search order, token, dish..."
+            aria-label="Search kitchen tickets"
+            className="w-full bg-white dark:bg-[#111A2E] border border-[#E5E7EB] dark:border-[#1E293B] rounded-lg pl-3 pr-9 py-2 text-sm text-[#111827] dark:text-white placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+          />
+          <Search className="w-4 h-4 text-[#6B7280] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
-      )}
 
-      {/* 5-second non-blocking Undo Toast */}
-      {undoAction && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 bg-slate-900 text-white rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3 safe-bottom"
-        >
-          <span className="text-xs font-bold truncate">
-            Ticket {undoAction.orderId} moved to {undoAction.nextStatus}
-          </span>
+        {filter !== 'all' && (
           <button
             type="button"
-            onClick={handleUndo}
-            className="px-3 min-h-[36px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 shrink-0"
+            onClick={() => setFilter('all')}
+            className="text-xs font-semibold text-[#0D6EFD] hover:text-[#0A58CA] hover:underline"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Undo</span>
+            Show All Tickets
           </button>
+        )}
+      </div>
+
+      {/* 3. 3-Column Kitchen Ticket Grid */}
+      {filteredTickets.length === 0 ? (
+        <div className="bg-white dark:bg-[#111A2E] rounded-xl border border-dashed border-[#E5E7EB] dark:border-[#1E293B] p-12 flex flex-col items-center justify-center text-center">
+          <div className="w-12 h-12 rounded-full bg-[#EFF6FF] text-[#0D6EFD] flex items-center justify-center mb-3">
+            <ChefHat className="w-6 h-6" />
+          </div>
+          <h2 className="text-sm font-bold text-[#111827] dark:text-white">
+            No kitchen tickets found
+          </h2>
+          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1 max-w-sm">
+            {filter !== 'all' || searchQuery
+              ? 'No tickets match your current filter or search query.'
+              : 'New orders from POS or QR menus will appear here automatically.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredTickets.map((order, idx) => {
+            const bucket = classifyBucket(order, nowMs);
+            const meta = BUCKET_META[bucket];
+            const token = deriveTokenNo(order, idx);
+            const ageMins = Math.max(0, getOrderAgeMinutes(order, nowMs));
+            const isDelayed = bucket === 'delayed';
+            const isCompleted = bucket === 'completed';
+            const delayedBy = Math.max(1, ageMins - DELAYED_AFTER_MINS);
+            const servedBefore = Math.max(0, TARGET_PREP_MINS - ageMins);
+            const progressPct = isCompleted
+              ? 100
+              : Math.min(100, Math.max(8, Math.round((ageMins / TARGET_PREP_MINS) * 100)));
+            const timerSecs = elapsedSeconds[order.id] ?? 0;
+            const isTimerRunning = Boolean(runningTimers[order.id]);
+
+            return (
+              <article
+                key={order.id}
+                className="bg-white dark:bg-[#111A2E] rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] overflow-hidden flex flex-col shadow-card"
+              >
+                {/* Solid Colored Ticket Header */}
+                <div
+                  className={`${meta.headerBg} px-4 py-3 flex items-center justify-between gap-2 text-white`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-full bg-white ${meta.iconColor} flex items-center justify-center shrink-0`}
+                    >
+                      <ChefHat className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-bold truncate leading-tight">
+                        {order.customerName || 'Walk-in Guest'}
+                      </p>
+                      <p className="text-[11px] text-white/85 truncate leading-tight mt-0.5">
+                        {formatOrderType(order)}
+                        {order.table ? ` • ${order.table}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="bg-white text-[#111827] text-xs font-bold px-2.5 py-1 rounded-md tabular-nums shrink-0">
+                    #{order.id}
+                  </span>
+                </div>
+
+                {/* Token & Timestamp Row */}
+                <div className="px-4 py-2.5 border-b border-[#F3F4F6] dark:border-[#1E293B] flex items-center justify-between text-xs">
+                  <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                    Token No :{' '}
+                    <strong className="font-bold text-[#111827] dark:text-white tabular-nums">
+                      {token}
+                    </strong>
+                  </span>
+                  <span className="text-[#6B7280] dark:text-[#94A3B8] tabular-nums">
+                    {formatTimestamp(order)}
+                  </span>
+                </div>
+
+                {/* Items List */}
+                <div className="px-4 py-3 space-y-2.5 flex-1">
+                  {order.items.map((item, itemIdx) => {
+                    const isVeg = inferVeg(item.name);
+                    const dotColor = isVeg ? '#16A34A' : '#EF4444';
+                    return (
+                      <div key={`${item.lineKey ?? item.id}-${itemIdx}`}>
+                        <div className="flex items-center justify-between gap-2 text-[13px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-3 h-3 rounded-[3px] border flex items-center justify-center shrink-0"
+                              style={{ borderColor: dotColor }}
+                              aria-hidden="true"
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: dotColor }}
+                              />
+                            </span>
+                            <span className="font-medium text-[#111827] dark:text-slate-100 truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="font-bold text-[#111827] dark:text-white tabular-nums shrink-0">
+                            ×{item.qty}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {order.notes && order.notes.trim() !== '' && (
+                    <div className="bg-[#F8FAFC] dark:bg-[#0B1220] border border-[#EDF2F7] dark:border-[#1E293B] rounded-md px-2.5 py-1.5 text-xs text-[#4B5563] dark:text-slate-300 flex items-start gap-1.5">
+                      <Info className="w-3.5 h-3.5 text-[#6B7280] shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Notes :</strong> {order.notes}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Status / Delay Line */}
+                {isDelayed && (
+                  <p className="px-4 pb-2 text-center text-xs font-semibold text-[#EF4444] flex items-center justify-center gap-1 tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    Delayed By {delayedBy} {delayedBy === 1 ? 'Min' : 'Mins'}
+                  </p>
+                )}
+
+                {isCompleted && (
+                  <p className="px-4 pb-2 text-center text-xs font-medium text-[#16A34A] tabular-nums">
+                    {formatTimer(timerSecs || ageMins * 60)} Mins - Served Before {servedBefore}{' '}
+                    {servedBefore === 1 ? 'Min' : 'Mins'}
+                  </p>
+                )}
+
+                {/* Progress Bar Row */}
+                <div className="px-4 pb-3 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 bg-[#E5E7EB] dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        isDelayed ? 'bg-[#EF4444]' : 'bg-[#16A34A]'
+                      }`}
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] tabular-nums shrink-0">
+                    <Clock className="w-3 h-3" />
+                    {TARGET_PREP_MINS}:00
+                  </span>
+                </div>
+
+                {/* Card Footer */}
+                <div className="px-4 pb-4">
+                  {isCompleted ? (
+                    <button
+                      type="button"
+                      onClick={() => void handlePrintOrder(order, token)}
+                      className="w-full h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#111827] dark:text-slate-100 hover:border-[#0D6EFD] hover:text-[#0D6EFD] inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Order</span>
+                    </button>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTimer(order)}
+                        className={`h-9 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 tabular-nums transition ${
+                          isTimerRunning
+                            ? 'border-[#F59E0B] bg-[#FEF3C7] text-[#B45309]'
+                            : 'border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#111827] dark:text-slate-100 hover:border-[#0D6EFD] hover:text-[#0D6EFD]'
+                        }`}
+                      >
+                        {isTimerRunning ? (
+                          <Pause className="w-3.5 h-3.5" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {isTimerRunning ? 'Pause' : 'Play'} {formatTimer(timerSecs)}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMarkDone(order)}
+                        className="h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#111827] dark:text-slate-100 hover:border-[#16A34A] hover:text-[#16A34A] inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Mark Done</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

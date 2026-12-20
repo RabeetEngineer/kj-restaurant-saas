@@ -40,7 +40,7 @@ export function PosTableSelector({
         </div>
         <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600">
           <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Available
+            <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]" /> Available
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> In kitchen
@@ -64,7 +64,7 @@ export function PosTableSelector({
                 ? 'bg-amber-500'
                 : state === 'ready'
                 ? 'bg-sky-500'
-                : 'bg-emerald-500';
+                : 'bg-[#16A34A]';
             return (
               <button
                 key={tbl}

@@ -1,12 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const PROTECTED_PREFIXES = ['/pos', '/kitchen', '/admin', '/agency'];
+const PROTECTED_PREFIXES = [
+  '/pos',
+  '/orders',
+  '/kitchen',
+  '/reservations',
+  '/tables',
+  '/dashboard',
+  '/admin',
+  '/agency',
+];
 
 const ROUTE_ROLES: Record<string, string[]> = {
   '/agency': ['super_admin'],
   '/admin': ['owner', 'super_admin'],
+  '/dashboard': ['owner', 'super_admin'],
   '/pos': ['cashier', 'owner', 'super_admin'],
+  '/orders': ['cashier', 'kitchen', 'owner', 'super_admin'],
+  '/reservations': ['cashier', 'owner', 'super_admin'],
+  '/tables': ['cashier', 'owner', 'super_admin'],
   '/kitchen': ['kitchen', 'owner', 'super_admin'],
 };
 
@@ -96,5 +109,15 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/pos/:path*', '/kitchen/:path*', '/admin/:path*', '/agency/:path*', '/login'],
+  matcher: [
+    '/pos/:path*',
+    '/orders/:path*',
+    '/kitchen/:path*',
+    '/reservations/:path*',
+    '/tables/:path*',
+    '/dashboard/:path*',
+    '/admin/:path*',
+    '/agency/:path*',
+    '/login',
+  ],
 };
