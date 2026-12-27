@@ -4,20 +4,41 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChefHat,
+  CreditCard,
   Eye,
   EyeOff,
+  KeyRound,
+  Loader2,
   Lock,
   Mail,
-  ArrowRight,
-  KeyRound,
-  ArrowLeft,
-  CheckCircle2,
+  QrCode,
 } from 'lucide-react';
-import { AgencyFooter } from '@/shared/components/ui';
 import { useTenant } from '@/features/tenants';
 import { getHomeRouteForRole, useStaffSession } from '@/features/auth';
 
 type AuthMode = 'login' | 'forgot' | 'pin';
+
+const BRAND_HIGHLIGHTS = [
+  {
+    icon: CreditCard,
+    title: 'Counter & Table POS',
+    desc: 'Fast billing, 16% GST math, discounts, split bills, and receipt printing.',
+  },
+  {
+    icon: ChefHat,
+    title: 'Live Kitchen Display',
+    desc: 'Real-time order tickets, prep timers, and instant ready status updates.',
+  },
+  {
+    icon: QrCode,
+    title: 'English & Urdu QR Menus',
+    desc: 'Bilingual storefront menus for dine-in table scanning and online orders.',
+  },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -90,38 +111,145 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md space-y-5">
-          <div className="text-center">
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white border border-[#E5E7EB] p-1 shadow-card"
-            >
+    <div className="min-h-screen grid lg:grid-cols-12 bg-[#F1F3EE] text-[#0E1F18]">
+      {/* Left Brand Panel (Full-bleed photography with rich dark-jade gradient overlay) */}
+      <aside className="hidden lg:flex lg:col-span-6 relative overflow-hidden bg-gradient-to-br from-[#0B231B] to-[#0E2F24] text-white p-10 xl:p-14 flex-col justify-between">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/login-jade-pk.webp"
+          alt="Modern Pakistani restaurant dining atmosphere"
+          width={1100}
+          height={1375}
+          decoding="async"
+          fetchPriority="high"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0B231B]/95 via-[#0E2F24]/60 to-[#0E2F24]/25"
+        />
+
+        <div className="relative z-10">
+          <Link href="/" className="inline-flex items-center gap-3">
+            <div className="w-12 h-12 rounded-[14px] bg-white p-1.5 shadow-elevated flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/kj-mark.png"
+                src="/kj-mark.webp"
                 alt="Karobar Jadeed"
+                width={48}
+                height={48}
+                decoding="async"
                 className="w-full h-full object-contain"
               />
-            </Link>
-            <h1 className="mt-3 text-2xl font-extrabold text-slate-900 tracking-tight">
-              {mode === 'login'
-                ? 'Staff & Owner Sign In'
-                : mode === 'forgot'
-                ? 'Reset Your Password'
-                : 'Quick Staff PIN Switch'}
+            </div>
+            <div>
+              <span className="block text-base font-bold tracking-tight leading-tight drop-shadow-sm">
+                Karobar Jadeed
+              </span>
+              <span className="block text-xs text-[#E3F0EA] font-medium drop-shadow-sm">
+                Restaurant SaaS Platform
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        <div className="relative z-10 my-10 max-w-lg space-y-6">
+          <div>
+            <span className="inline-block px-3 py-1 rounded-full bg-[#C69749]/25 border border-[#C69749]/55 text-[#F7EFE1] text-[11px] font-bold mb-4 backdrop-blur-sm">
+              Jade Heritage Hospitality Suite
+            </span>
+            <h1 className="text-3xl xl:text-4xl font-extrabold tracking-[-0.025em] leading-[1.12] drop-shadow-sm">
+              Run Your Restaurant. Not Your Paperwork.
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Karobar Jadeed Restaurant SaaS Workspace
+            <p className="font-urdu text-[18px] sm:text-[20px] font-normal text-[#F7EFE1] mt-3 text-right leading-[1.9] drop-shadow-sm overflow-visible" dir="rtl">
+              اپنے کاروبار کو جدید کریں، کاروبار جدید کے ذریعے
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7">
+          <div className="rounded-[16px] bg-[#0B231B]/65 backdrop-blur-md border border-white/15 p-4 space-y-3">
+            {BRAND_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3.5 rounded-[12px] bg-[#0E2F24]/60 border border-white/10 p-3.5"
+                >
+                  <div className="w-9 h-9 rounded-[10px] bg-[#0F6B4E] text-white flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white leading-snug">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-[#DCEAE3] mt-0.5 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between text-xs text-[#DCEAE3]">
+          <span className="font-medium">www.karobar-jadeed.com</span>
+          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+            <span className="w-2 h-2 rounded-full bg-[#1E7A50]" />
+            0311-6343478
+          </span>
+        </div>
+      </aside>
+
+      {/* Right Sign-In Panel */}
+      <main className="lg:col-span-6 flex flex-col justify-between min-h-screen bg-[#F1F3EE] px-4 sm:px-8 py-8">
+        <div className="flex items-center justify-between max-w-[440px] lg:max-w-full w-full mx-auto">
+          <Link href="/" className="inline-flex lg:hidden items-center gap-2.5">
+            <div className="w-9 h-9 rounded-[9px] bg-white border border-[#E3E8DF] p-1 shadow-card">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/kj-mark.webp"
+                alt="Karobar Jadeed"
+                width={48}
+                height={48}
+                decoding="async"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <span className="text-sm font-bold text-[#202C26]">Karobar Jadeed</span>
+          </Link>
+
+          <Link
+            href="/"
+            className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-[#68736C] hover:text-[#176B52] transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Home</span>
+          </Link>
+        </div>
+
+        <div className="flex-1 flex items-center justify-center py-8">
+          <div className="max-w-[440px] w-full rounded-[18px] border border-[#E3E8DF] bg-white p-7 sm:p-9 shadow-elevated">
+            <div className="mb-6">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#202C26]">
+                {mode === 'login'
+                  ? 'Welcome Back'
+                  : mode === 'forgot'
+                  ? 'Reset your password'
+                  : 'Quick Staff PIN Switch'}
+              </h2>
+              <p className="text-sm text-[#68736C] mt-1">
+                {mode === 'login'
+                  ? 'Sign in to your restaurant workspace.'
+                  : mode === 'forgot'
+                  ? 'We will email you a secure password reset link.'
+                  : 'Switch active cashier or kitchen staff on this shared tablet.'}
+              </p>
+            </div>
+
             {formError && (
               <div
                 role="alert"
-                className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800"
+                className="mb-5 p-3.5 rounded-[10px] bg-[#F9EAEA] border border-[#ECCACA] text-xs font-semibold text-[#C45454]"
               >
                 {formError}
               </div>
@@ -130,7 +258,7 @@ export default function LoginPage() {
             {resetSent && (
               <div
                 role="status"
-                className="mb-4 p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-semibold text-[#0D6EFD] flex items-center gap-2"
+                className="mb-5 p-3.5 rounded-[10px] bg-[#E7F3EC] border border-[#C3E2CF] text-xs font-semibold text-[#26845B] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Password reset link sent to {resetEmail.trim()}.</span>
@@ -142,12 +270,12 @@ export default function LoginPage() {
                 <div>
                   <label
                     htmlFor="login-email"
-                    className="block text-xs font-bold text-slate-700 mb-1.5"
+                    className="block text-xs font-semibold text-[#202C26] mb-1.5"
                   >
                     Email Address
                   </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <div className="flex items-center h-12 rounded-[10px] border border-[#D2DAD0] bg-white focus-within:border-[#176B52] focus-within:ring-2 focus-within:ring-[#176B52]/15 transition px-3.5 gap-2.5">
+                    <Mail className="w-4 h-4 text-[#A1AAA2] shrink-0" />
                     <input
                       id="login-email"
                       type="email"
@@ -155,7 +283,7 @@ export default function LoginPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="owner@restaurant.com"
-                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
+                      className="w-full h-full bg-transparent text-sm text-[#202C26] placeholder:text-[#A1AAA2] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -164,7 +292,7 @@ export default function LoginPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="login-password"
-                      className="block text-xs font-bold text-slate-700"
+                      className="block text-xs font-semibold text-[#202C26]"
                     >
                       Password
                     </label>
@@ -175,13 +303,13 @@ export default function LoginPage() {
                         setResetSent(false);
                         setMode('forgot');
                       }}
-                      className="text-xs font-bold text-[#0D6EFD] hover:underline"
+                      className="text-xs font-semibold text-[#176B52] hover:text-[#125640] hover:underline transition"
                     >
                       Forgot password?
                     </button>
                   </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <div className="flex items-center h-12 rounded-[10px] border border-[#D2DAD0] bg-white focus-within:border-[#176B52] focus-within:ring-2 focus-within:ring-[#176B52]/15 transition pl-3.5 pr-1.5 gap-2.5">
+                    <Lock className="w-4 h-4 text-[#A1AAA2] shrink-0" />
                     <input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
@@ -189,15 +317,19 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full pl-10 pr-11 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
+                      className="w-full h-full bg-transparent text-sm text-[#202C26] placeholder:text-[#A1AAA2] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100"
+                      className="w-9 h-9 rounded-[8px] flex items-center justify-center text-[#68736C] hover:bg-[#EDF1EA] hover:text-[#202C26] transition shrink-0"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -205,25 +337,40 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0D6EFD] text-white text-sm font-extrabold flex items-center justify-center gap-2 hover:opacity-95 transition shadow-sm disabled:opacity-50"
+                  className="w-full h-12 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-card transition disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <span>{submitting ? 'Signing In…' : 'Sign In'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Signing In…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign In</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
 
-                <div className="pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFormError(null);
-                      setMode('pin');
-                    }}
-                    className="w-full min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-2 transition"
-                  >
-                    <KeyRound className="w-4 h-4" />
-                    <span>Shared Tablet? Quick Staff PIN Switch</span>
-                  </button>
+                <div className="relative py-2 flex items-center">
+                  <div className="flex-grow border-t border-[#E3E8DF]" />
+                  <span className="shrink-0 mx-3 text-[11px] font-semibold uppercase tracking-wider text-[#A1AAA2]">
+                    OR
+                  </span>
+                  <div className="flex-grow border-t border-[#E3E8DF]" />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError(null);
+                    setMode('pin');
+                  }}
+                  className="w-full h-11 rounded-[10px] bg-white hover:bg-[#EDF1EA] border border-[#D2DAD0] text-[#202C26] text-xs font-semibold flex items-center justify-center gap-2 transition"
+                >
+                  <KeyRound className="w-4 h-4 text-[#176B52]" />
+                  <span>Shared Tablet? Quick Staff PIN Switch</span>
+                </button>
               </form>
             )}
 
@@ -232,19 +379,19 @@ export default function LoginPage() {
                 <div>
                   <label
                     htmlFor="reset-email"
-                    className="block text-xs font-bold text-slate-700 mb-1.5"
+                    className="block text-xs font-semibold text-[#202C26] mb-1.5"
                   >
                     Registered Staff Email
                   </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <div className="flex items-center h-12 rounded-[10px] border border-[#D2DAD0] bg-white focus-within:border-[#176B52] focus-within:ring-2 focus-within:ring-[#176B52]/15 transition px-3.5 gap-2.5">
+                    <Mail className="w-4 h-4 text-[#A1AAA2] shrink-0" />
                     <input
                       id="reset-email"
                       type="email"
                       value={resetEmail}
                       onChange={(e) => setResetEmail(e.target.value)}
                       placeholder="owner@restaurant.com"
-                      className="w-full pl-10 pr-3.5 min-h-[44px] text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/20 focus:border-[#0D6EFD]"
+                      className="w-full h-full bg-transparent text-sm text-[#202C26] placeholder:text-[#A1AAA2] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -252,9 +399,16 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0D6EFD] text-white text-sm font-extrabold hover:opacity-95 transition disabled:opacity-50"
+                  className="w-full h-12 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-card transition disabled:opacity-60"
                 >
-                  {submitting ? 'Sending…' : 'Send Password Reset Link'}
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Sending…</span>
+                    </>
+                  ) : (
+                    <span>Send Password Reset Link</span>
+                  )}
                 </button>
 
                 <button
@@ -263,7 +417,7 @@ export default function LoginPage() {
                     setFormError(null);
                     setMode('login');
                   }}
-                  className="w-full min-h-[44px] rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5"
+                  className="w-full h-11 rounded-[10px] bg-white hover:bg-[#EDF1EA] border border-[#D2DAD0] text-[#202C26] text-xs font-semibold flex items-center justify-center gap-1.5 transition"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Email Sign In</span>
@@ -273,17 +427,18 @@ export default function LoginPage() {
 
             {mode === 'pin' && (
               <div className="space-y-4">
-                <p className="text-xs text-slate-500 text-center">
-                  Sign in with Email &amp; Password first to activate a shared tablet session.
+                <p className="text-xs text-[#68736C] text-center bg-[#F6F7F3] border border-[#E3E8DF] rounded-[10px] p-3">
+                  Sign in with Email &amp; Password first to activate a shared tablet
+                  session.
                 </p>
-                <div className="flex justify-center gap-2 py-2">
+                <div className="flex justify-center gap-2.5 py-2">
                   {Array.from({ length: 6 }).map((_, i) => (
                     <span
                       key={i}
-                      className={`w-3.5 h-3.5 rounded-full border ${
+                      className={`w-3.5 h-3.5 rounded-full border transition ${
                         i < pin.length
-                          ? 'bg-[#0D6EFD] border-[#0D6EFD]'
-                          : 'bg-slate-100 border-slate-300'
+                          ? 'bg-[#176B52] border-[#176B52] scale-110'
+                          : 'bg-[#EDF1EA] border-[#D2DAD0]'
                       }`}
                     />
                   ))}
@@ -299,7 +454,7 @@ export default function LoginPage() {
                           else if (key === '⌫') setPin((p) => p.slice(0, -1));
                           else appendPinDigit(key);
                         }}
-                        className="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-extrabold text-slate-800 transition"
+                        className="h-12 rounded-[10px] bg-[#F6F7F3] hover:bg-[#E6F1EB] border border-[#E3E8DF] hover:border-[#C5DDD1] text-sm font-bold text-[#202C26] hover:text-[#176B52] transition tabular-nums"
                       >
                         {key}
                       </button>
@@ -312,7 +467,7 @@ export default function LoginPage() {
                     setPin('');
                     setMode('login');
                   }}
-                  className="w-full min-h-[44px] rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold flex items-center justify-center gap-1.5"
+                  className="w-full h-11 rounded-[10px] bg-white hover:bg-[#EDF1EA] border border-[#D2DAD0] text-[#202C26] text-xs font-semibold flex items-center justify-center gap-1.5 transition"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Email Sign In</span>
@@ -321,8 +476,33 @@ export default function LoginPage() {
             )}
           </div>
         </div>
+
+        <footer className="text-center space-y-1 max-w-[440px] mx-auto w-full pt-2">
+          <p className="text-[11px] sm:text-xs text-[#68736C]">
+            Powered by{' '}
+            <a
+              href="https://www.karobar-jadeed.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#176B52] hover:underline"
+            >
+              Karobar Jadeed
+            </a>{' '}
+            · www.karobar-jadeed.com ·{' '}
+            <a
+              href="https://wa.me/923116343478"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#176B52] hover:underline tabular-nums"
+            >
+              0311-6343478
+            </a>
+          </p>
+          <p className="font-urdu text-[16px] font-normal text-[#0F6B4E] leading-[1.85] overflow-visible" dir="rtl">
+            اپنے کاروبار کو جدید کریں، کاروبار جدید کے ذریعے
+          </p>
+        </footer>
       </main>
-      <AgencyFooter />
     </div>
   );
 }

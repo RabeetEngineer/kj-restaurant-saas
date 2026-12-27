@@ -3,60 +3,71 @@
 @tailwind utilities;
 
 :root {
-  /* White-label tenant storefront tokens */
-  --tenant-primary: #0D6EFD;
+  /* White-label tenant storefront tokens (Jade Heritage high-contrast default) */
+  --tenant-primary: #0F6B4E;
   --tenant-on-primary: #FFFFFF;
-  --tenant-accent: #0D6EFD;
+  --tenant-accent: #0F6B4E;
   --tenant-on-accent: #FFFFFF;
-  --tenant-surface: #F8FAFC;
+  --tenant-surface: #F1F3EE;
 
-  /* Karobar Jadeed Exact Light Blue & White Design System */
-  --color-brand: #0D6EFD;
-  --color-brand-hover: #0A58CA;
-  --color-brand-soft: #EFF6FF;
-  --color-brand-border: #BFDBFE;
+  /* Karobar Jadeed — Jade Heritage Design System (Crisp Contrast) */
+  --color-brand: #0F6B4E;
+  --color-brand-hover: #0B523B;
+  --color-brand-dark: #0E2F24;
+  --color-brand-soft: #E3F0EA;
+  --color-brand-muted: #E8ECE5;
+  --color-brand-border: #B8D4C6;
 
-  --color-canvas: #F8FAFC;
+  --color-canvas: #F1F3EE;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F3F4F6;
-  --color-border: #E5E7EB;
-  --color-divider: #EDF2F7;
+  --color-surface-subtle: #E8ECE5;
+  --color-border: #CFDAD2;
+  --color-border-strong: #B6C5BA;
+  --color-divider: #CFDAD2;
 
-  --color-text-primary: #111827;
-  --color-text-muted: #6B7280;
+  --color-text-primary: #0E1F18;
+  --color-text-body: #42524A;
+  --color-text-muted: #6C7B72;
+
+  /* Antique Gold (sparse premium highlights only) */
+  --color-gold: #C69749;
+  --color-gold-soft: #F7EFE1;
 
   /* Semantic tokens */
-  --color-success: #16A34A;
-  --color-success-soft: #DCFCE7;
-  --color-warning: #F59E0B;
-  --color-warning-soft: #FEF3C7;
-  --color-danger: #EF4444;
-  --color-danger-soft: #FEE2E2;
-  --color-purple: #8B5CF6;
-  --color-purple-soft: #F3E8FF;
-  --color-kds-slate: #3B4A62;
+  --color-success: #1E7A50;
+  --color-success-soft: #E4F2EB;
+  --color-warning: #B87D28;
+  --color-warning-soft: #FAF0DC;
+  --color-danger: #B94848;
+  --color-danger-soft: #F9E8E8;
+  --color-purple: #0E2F24;
+  --color-purple-soft: #E3F0EA;
+  --color-kds-slate: #0E2F24;
 
-  /* Dark mode palette variables */
-  --kj-dark-canvas: #0B1220;
-  --kj-dark-card: #111A2E;
-  --kj-dark-border: #1E293B;
-  --kj-muted-dark: #94A3B8;
+  /* Jade Heritage Dark Mode palette variables */
+  --kj-dark-canvas: #0D1512;
+  --kj-dark-card: #14201B;
+  --kj-dark-surface-subtle: #1B2A23;
+  --kj-dark-border: #25372E;
+  --kj-muted-dark: #9AA89F;
 
   /* Active semantic aliases (light default) */
   --kj-bg: var(--color-canvas);
   --kj-surface: var(--color-surface);
   --kj-line: var(--color-border);
-  --kj-text-muted: var(--color-text-muted);
+  --kj-text-muted: var(--color-text-body);
 }
 
 .dark {
-  --color-canvas: #0B1220;
-  --color-surface: #111A2E;
-  --color-surface-subtle: #1E293B;
-  --color-border: #1E293B;
-  --color-divider: #1E293B;
-  --color-text-primary: #F8FAFC;
-  --color-text-muted: #94A3B8;
+  --color-canvas: #0D1512;
+  --color-surface: #14201B;
+  --color-surface-subtle: #1B2A23;
+  --color-border: #25372E;
+  --color-border-strong: #31473C;
+  --color-divider: #25372E;
+  --color-text-primary: #F2F5F0;
+  --color-text-body: #9AA89F;
+  --color-text-muted: #7C8B81;
 
   --kj-bg: var(--kj-dark-canvas);
   --kj-surface: var(--kj-dark-card);
@@ -65,30 +76,39 @@
 }
 
 html {
-  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
+  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
   background-color: var(--color-canvas);
   color: var(--color-text-primary);
 }
 
 h1, h2, h3, h4 {
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .kj-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px 0 rgba(17, 24, 39, 0.04);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(14, 31, 24, 0.06);
 }
 
 html[dir='rtl'] .rtl-font-urdu,
 html[lang='ur'] .font-urdu {
-  font-family: var(--font-urdu), 'Noto Nastaliq Urdu', serif;
+  font-family: 'Jameel Noori Nastaleeq', var(--font-urdu), 'Noto Nastaliq Urdu', serif;
 }
 
 .font-urdu {
-  font-family: var(--font-urdu), 'Noto Nastaliq Urdu', serif;
-  line-height: 2.1;
+  font-family: 'Jameel Noori Nastaleeq', var(--font-urdu), 'Noto Nastaliq Urdu', serif;
+  font-weight: 400;
+  font-synthesis: none;
+  direction: rtl;
+  unicode-bidi: isolate;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern" 1, "liga" 1;
+  padding-inline: 3px;
+  overflow: visible;
+  line-height: 1.85;
 }
 
 .tabular-nums {

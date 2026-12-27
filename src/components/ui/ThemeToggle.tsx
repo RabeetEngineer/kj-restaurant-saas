@@ -10,7 +10,7 @@ export interface ThemeToggleProps {
   defaultTheme?: KjTheme;
   /** Optional explicit localStorage key (defaults to route-aware `kj-pos-theme`). */
   storageKey?: string;
-  /** Surface styling for embedding inside dark navy rail or light/dark headers. */
+  /** Surface styling for embedding inside dark rail or light/dark headers. */
   tone?: 'auto' | 'dark';
   compact?: boolean;
   onChange?: (theme: KjTheme) => void;
@@ -72,8 +72,8 @@ export function ThemeToggle({
   const isDark = theme === 'dark';
   const surfaceClass =
     tone === 'dark'
-      ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-100 border-slate-700'
-      : 'bg-white hover:bg-[#F3F4F6] text-[#111827] border-[#E5E7EB] dark:bg-[#111A2E] dark:hover:bg-slate-800 dark:text-slate-100 dark:border-[#1E293B]';
+      ? 'bg-[#176B52]/30 hover:bg-[#176B52]/50 text-[#F2F5F0] border-[#2B7A62]'
+      : 'bg-white hover:bg-[#EDF1EA] text-[#202C26] border-[#E3E8DF] dark:bg-[#14201B] dark:hover:bg-[#1B2A23] dark:text-[#F2F5F0] dark:border-[#25372E]';
 
   return (
     <button
@@ -84,12 +84,12 @@ export function ThemeToggle({
       data-theme-state={mounted ? theme : 'initializing'}
       className={`inline-flex items-center justify-center gap-1.5 min-h-[36px] ${
         compact ? 'w-9 px-0' : 'px-3'
-      } rounded-lg border text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40 ${surfaceClass} ${className}`}
+      } rounded-[9px] border text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#176B52]/35 ${surfaceClass} ${className}`}
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-[#F59E0B] shrink-0" />
+        <Sun className="w-4 h-4 text-[#C48A32] shrink-0" />
       ) : (
-        <Moon className="w-4 h-4 text-[#6B7280] shrink-0" />
+        <Moon className="w-4 h-4 text-[#68736C] shrink-0" />
       )}
       {!compact && <span>{isDark ? 'Light' : 'Dark'}</span>}
     </button>

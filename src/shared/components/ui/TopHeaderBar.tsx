@@ -33,20 +33,20 @@ export function TopHeaderBar() {
 
   const handleSignOut = async () => {
     await signOut();
-    router.push('/login');
+    window.location.replace('/login');
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#14201B]/95 backdrop-blur-md border-b border-[#E3E8DF] dark:border-[#25372E] shadow-card">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           {/* Left: Tenant Brand Identity */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-base shadow-sm shrink-0 overflow-hidden"
+                className="w-10 h-10 rounded-[10px] flex items-center justify-center font-extrabold text-base shadow-card shrink-0 overflow-hidden"
                 style={{
-                  backgroundColor: 'var(--tenant-primary, #0D6EFD)',
+                  backgroundColor: 'var(--tenant-primary, #176B52)',
                   color: 'var(--tenant-on-primary, #FFFFFF)',
                 }}
               >
@@ -63,16 +63,18 @@ export function TopHeaderBar() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">
+                  <h1 className="font-bold text-sm sm:text-base tracking-tight text-[#202C26] dark:text-[#F2F5F0] truncate">
                     {tenant.name}
                   </h1>
                   {role && (
-                    <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#EDF1EA] text-[#68736C] border border-[#E3E8DF]">
                       {role}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 truncate">{tenant.tagline}</p>
+                <p className="text-[11px] text-[#68736C] dark:text-[#9AA89F] truncate">
+                  {tenant.tagline}
+                </p>
               </div>
             </div>
 
@@ -81,7 +83,7 @@ export function TopHeaderBar() {
                 href={`/m/${tenant.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition shrink-0 lg:hidden"
+                className="inline-flex items-center gap-1 px-3 min-h-[40px] rounded-[10px] text-xs font-semibold bg-[#EDF1EA] text-[#202C26] border border-[#E3E8DF] hover:bg-[#E6F1EB] hover:text-[#176B52] transition shrink-0 lg:hidden"
               >
                 <span>Storefront</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -97,15 +99,15 @@ export function TopHeaderBar() {
             {canKitchen && (
               <Link
                 href="/kitchen"
-                className={`flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap transition-all ${
                   pathname?.startsWith('/kitchen')
-                    ? 'shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    ? 'shadow-card'
+                    : 'bg-[#EDF1EA] text-[#68736C] hover:text-[#202C26] hover:bg-[#E3E8DF]/70'
                 }`}
                 style={
                   pathname?.startsWith('/kitchen')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
+                        backgroundColor: 'var(--tenant-primary, #176B52)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}
@@ -114,7 +116,7 @@ export function TopHeaderBar() {
                 <ChefHat className="w-4 h-4" />
                 <span>Kitchen KDS</span>
                 {activeKitchenCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white tabular-nums">
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#C48A32] text-white tabular-nums">
                     {activeKitchenCount}
                   </span>
                 )}
@@ -124,15 +126,15 @@ export function TopHeaderBar() {
             {canPos && (
               <Link
                 href="/pos"
-                className={`flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap transition-all ${
                   pathname?.startsWith('/pos')
-                    ? 'shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    ? 'shadow-card'
+                    : 'bg-[#EDF1EA] text-[#68736C] hover:text-[#202C26] hover:bg-[#E3E8DF]/70'
                 }`}
                 style={
                   pathname?.startsWith('/pos')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
+                        backgroundColor: 'var(--tenant-primary, #176B52)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}
@@ -142,9 +144,9 @@ export function TopHeaderBar() {
                 <span>Counter POS</span>
                 {openBillsCount > 0 && (
                   <span
-                    className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
+                    className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
                     style={{
-                      backgroundColor: 'var(--tenant-accent, #0D6EFD)',
+                      backgroundColor: 'var(--tenant-accent, #176B52)',
                       color: 'var(--tenant-on-accent, #FFFFFF)',
                     }}
                   >
@@ -157,15 +159,15 @@ export function TopHeaderBar() {
             {canAdmin && (
               <Link
                 href="/admin"
-                className={`flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap transition-all ${
                   pathname?.startsWith('/admin')
-                    ? 'shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    ? 'shadow-card'
+                    : 'bg-[#EDF1EA] text-[#68736C] hover:text-[#202C26] hover:bg-[#E3E8DF]/70'
                 }`}
                 style={
                   pathname?.startsWith('/admin')
                     ? {
-                        backgroundColor: 'var(--tenant-primary, #0D6EFD)',
+                        backgroundColor: 'var(--tenant-primary, #176B52)',
                         color: 'var(--tenant-on-primary, #FFFFFF)',
                       }
                     : {}
@@ -179,7 +181,7 @@ export function TopHeaderBar() {
             {canAgency && (
               <Link
                 href="/agency"
-                className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900 text-white hover:bg-slate-800 transition-all"
+                className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#103A2D] text-white hover:bg-[#176B52] transition-all"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Agency Hub</span>
@@ -191,7 +193,7 @@ export function TopHeaderBar() {
                 href={`/m/${tenant.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden lg:inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200/70 transition-all"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#EDF1EA] text-[#202C26] hover:bg-[#E6F1EB] hover:text-[#176B52] transition-all"
               >
                 <span>Live Menu</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -202,7 +204,7 @@ export function TopHeaderBar() {
               type="button"
               onClick={handleSignOut}
               aria-label="Sign out"
-              className="flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl text-xs font-bold whitespace-nowrap bg-rose-50 text-rose-700 hover:bg-rose-100 transition-all"
+              className="flex items-center gap-1.5 px-3 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#F9EAEA] text-[#C45454] hover:bg-[#F3DADA] transition-all"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">Sign Out</span>

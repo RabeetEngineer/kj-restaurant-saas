@@ -34,7 +34,6 @@ interface StorefrontSettingsCardProps {
   onTriggerToast: (title: string, subtitle: string) => void;
 }
 
-/** Neutralizes CSV formula injection (`=`, `+`, `-`, `@`) and escapes quotes. */
 function safeCsvCell(raw: string | number): string {
   const s = String(raw ?? '');
   const neutralized = /^[=+\-@]/.test(s) ? `'${s}` : s;
@@ -87,15 +86,15 @@ export function StorefrontSettingsCard({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+    <div className="space-y-3.5">
+      <div className="bg-white dark:bg-[#14201B] rounded-[14px] p-4 sm:p-5 border border-[#E3E8DF] dark:border-[#25372E] shadow-card space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E3E8DF] dark:border-[#25372E] pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE] text-[11px] font-extrabold mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E6F1EB] text-[#176B52] border border-[#C5DDD1] text-[11px] font-semibold mb-1.5">
               <Palette className="w-3.5 h-3.5" />
               <span>Modular Multi-Theme &amp; Commercial Package Control</span>
             </div>
-            <h2 className="text-lg font-extrabold text-slate-900">
+            <h2 className="text-lg font-bold text-[#202C26] dark:text-[#F2F5F0]">
               Storefront Theme &amp; Package Settings
             </h2>
           </div>
@@ -104,10 +103,10 @@ export function StorefrontSettingsCard({
             <button
               type="button"
               onClick={() => handleApplyPackagePreset('website_only')}
-              className={`px-3.5 min-h-[44px] rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${
+              className={`px-3.5 min-h-[42px] rounded-[10px] text-xs font-semibold border transition flex items-center gap-1.5 ${
                 !tableQrEnabled && !posKdsEnabled
-                  ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-sm'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[#176B52] text-white border-[#176B52] shadow-card'
+                  : 'bg-[#F6F7F3] text-[#202C26] border-[#E3E8DF] hover:bg-[#EDF1EA]'
               }`}
             >
               <Package className="w-3.5 h-3.5" />
@@ -117,10 +116,10 @@ export function StorefrontSettingsCard({
             <button
               type="button"
               onClick={() => handleApplyPackagePreset('complete_os')}
-              className={`px-3.5 min-h-[44px] rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${
+              className={`px-3.5 min-h-[42px] rounded-[10px] text-xs font-semibold border transition flex items-center gap-1.5 ${
                 tableQrEnabled && posKdsEnabled
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[#103A2D] text-white border-[#103A2D] shadow-card'
+                  : 'bg-[#F6F7F3] text-[#202C26] border-[#E3E8DF] hover:bg-[#EDF1EA]'
               }`}
             >
               <ChefHat className="w-3.5 h-3.5" />
@@ -144,10 +143,10 @@ export function StorefrontSettingsCard({
                   );
                 }}
                 aria-pressed={selected}
-                className={`p-4 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                className={`p-4 rounded-[14px] border text-left transition-all flex flex-col justify-between ${
                   selected
-                    ? 'border-slate-900 ring-2 ring-slate-900/15 bg-slate-50/70'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-[#176B52] ring-2 ring-[#176B52]/15 bg-[#E6F1EB]/40'
+                    : 'border-[#E3E8DF] bg-white hover:border-[#C5DDD1]'
                 }`}
               >
                 <div>
@@ -164,13 +163,13 @@ export function StorefrontSettingsCard({
                       )}
                     </span>
                     {selected && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0D6EFD] text-white text-[10px] font-extrabold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#176B52] text-white text-[10px] font-bold">
                         <CheckCircle2 className="w-3 h-3" /> Active
                       </span>
                     )}
                   </div>
-                  <p className="text-sm font-extrabold text-slate-900">{themeOpt.name}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">{themeOpt.subtitle}</p>
+                  <p className="text-sm font-bold text-[#202C26]">{themeOpt.name}</p>
+                  <p className="text-[11px] text-[#68736C] mt-1">{themeOpt.subtitle}</p>
                 </div>
               </button>
             );
@@ -182,21 +181,21 @@ export function StorefrontSettingsCard({
             type="button"
             onClick={() => onToggleTableQr(tenant.id)}
             aria-pressed={tableQrEnabled}
-            className="min-h-[56px] p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 text-left"
+            className="min-h-[56px] p-4 rounded-[12px] border border-[#E3E8DF] bg-[#F6F7F3] flex items-center justify-between gap-3 text-left"
           >
             <div className="flex items-center gap-3">
-              <QrCode className="w-5 h-5 text-slate-700" />
+              <QrCode className="w-5 h-5 text-[#176B52]" />
               <div>
-                <p className="text-xs font-extrabold text-slate-900">Table QR Ordering</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-[#202C26]">Table QR Ordering</p>
+                <p className="text-[11px] text-[#68736C]">
                   {tableQrEnabled ? 'Dine-in ?table= mode active' : 'Online Delivery & Pickup only'}
                 </p>
               </div>
             </div>
             {tableQrEnabled ? (
-              <ToggleRight className="w-6 h-6 text-[#0D6EFD] shrink-0" />
+              <ToggleRight className="w-6 h-6 text-[#176B52] shrink-0" />
             ) : (
-              <ToggleLeft className="w-6 h-6 text-slate-400 shrink-0" />
+              <ToggleLeft className="w-6 h-6 text-[#A1AAA2] shrink-0" />
             )}
           </button>
 
@@ -204,32 +203,32 @@ export function StorefrontSettingsCard({
             type="button"
             onClick={() => onTogglePosKds(tenant.id)}
             aria-pressed={posKdsEnabled}
-            className="min-h-[56px] p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 text-left"
+            className="min-h-[56px] p-4 rounded-[12px] border border-[#E3E8DF] bg-[#F6F7F3] flex items-center justify-between gap-3 text-left"
           >
             <div className="flex items-center gap-3">
-              <CreditCard className="w-5 h-5 text-slate-700" />
+              <CreditCard className="w-5 h-5 text-[#176B52]" />
               <div>
-                <p className="text-xs font-extrabold text-slate-900">POS &amp; Kitchen KDS</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-[#202C26]">POS &amp; Kitchen KDS</p>
+                <p className="text-[11px] text-[#68736C]">
                   {posKdsEnabled ? 'POS & KDS terminals enabled' : 'Simplified Online Orders queue'}
                 </p>
               </div>
             </div>
             {posKdsEnabled ? (
-              <ToggleRight className="w-6 h-6 text-[#0D6EFD] shrink-0" />
+              <ToggleRight className="w-6 h-6 text-[#176B52] shrink-0" />
             ) : (
-              <ToggleLeft className="w-6 h-6 text-slate-400 shrink-0" />
+              <ToggleLeft className="w-6 h-6 text-[#A1AAA2] shrink-0" />
             )}
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E3E8DF]">
           {tenant.slug && (
             <Link
               href={`/m/${tenant.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-extrabold bg-[#0D6EFD] text-white hover:bg-[#0A58CA] transition"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-[10px] text-xs font-semibold bg-[#176B52] text-white hover:bg-[#125640] transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open Live Storefront (/m/{tenant.slug})</span>
@@ -238,7 +237,7 @@ export function StorefrontSettingsCard({
           <button
             type="button"
             onClick={handleExportMenuCsv}
-            className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-800 transition"
+            className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-[10px] text-xs font-semibold bg-[#EDF1EA] hover:bg-[#E3E8DF] text-[#202C26] transition"
           >
             <Download className="w-4 h-4" />
             <span>Export Menu CSV</span>

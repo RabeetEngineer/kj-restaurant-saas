@@ -1,6 +1,9 @@
 import { FeatureFlags, TenantConfig } from '@/features/tenants/types';
+import { CategoryRecord } from '@/features/menu/MenuContext';
 import { MenuItem } from '@/features/menu/types';
 import { CartTotals, OrderItem } from '@/features/orders/types';
+
+export type StorefrontMode = 'Dine-In' | 'Delivery' | 'Takeaway';
 
 export interface StorefrontThemeProps {
   tenant: TenantConfig;
@@ -8,16 +11,17 @@ export interface StorefrontThemeProps {
   menu: MenuItem[];
   filteredMenu: MenuItem[];
   categories: string[];
+  categoryRecords?: CategoryRecord[];
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  /**
-   * True ONLY when tenant.enableTableQr is true AND a table parameter (?table=...)
-   * or simulated scan is active. When false, all table badges/selectors are hidden
-   * and the storefront operates purely in Online Delivery & Pickup Mode.
-   */
+  /** True only when Table QR is enabled and an active dining table is selected. */
   isTableQrMode: boolean;
+  orderMode: StorefrontMode;
+  availableModes: StorefrontMode[];
+  onSelectOrderMode: (mode: StorefrontMode) => void;
+  diningTables: string[];
   selectedTable: string;
   tables: string[];
   onSelectTable: (tbl: string) => void;

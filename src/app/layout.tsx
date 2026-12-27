@@ -44,7 +44,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${notoNastaliqUrdu.variable}`}
     >
-      <body className={`${inter.className} font-sans antialiased`}>
+      <body className={`${plusJakartaSans.className} font-sans antialiased`}>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

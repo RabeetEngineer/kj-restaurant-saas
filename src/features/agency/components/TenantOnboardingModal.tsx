@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Palette, ShieldCheck, Upload, X } from 'lucide-react';
+import { AlertCircle, Info, Loader2, Palette, ShieldCheck, Upload, X } from 'lucide-react';
 import {
   CurrencyCode,
   FeatureFlags,
@@ -14,22 +14,24 @@ import { supabase } from '@/shared/lib/supabase';
 const CURRENCIES: CurrencyCode[] = ['PKR', 'AED', 'GBP', 'USD'];
 
 const COLOR_PRESETS = [
-  { name: 'Karobar Navy', primary: '#0D6EFD', accent: '#0D6EFD', surface: '#F4F8FB' },
-  { name: 'Lahore Crimson', primary: '#991B1B', accent: '#D97706', surface: '#FFFBEB' },
-  { name: 'Dubai Teal', primary: '#0F766E', accent: '#0D6EFD', surface: '#F0FDFA' },
-  { name: 'Royal Charcoal', primary: '#1E293B', accent: '#EA580C', surface: '#F8FAFC' },
+  { name: 'Jade Heritage', primary: '#176B52', accent: '#176B52', surface: '#F6F7F3' },
+  { name: 'Lahore Crimson', primary: '#991B1B', accent: '#B38A4A', surface: '#FFFBEB' },
+  { name: 'Deep Forest', primary: '#103A2D', accent: '#26845B', surface: '#F6F7F3' },
+  { name: 'Royal Charcoal', primary: '#202C26', accent: '#C48A32', surface: '#F6F7F3' },
 ];
 
 interface TenantOnboardingModalProps {
   open: boolean;
   editingTenant: TenantConfig | null;
+  existingSlugs?: string[];
   onClose: () => void;
-  onSave: (tenant: TenantConfig, isEdit: boolean) => void;
+  onSave: (tenant: TenantConfig, isEdit: boolean) => Promise<boolean>;
 }
 
 export function TenantOnboardingModal({
   open,
   editingTenant,
+  existingSlugs = [],
   onClose,
   onSave,
 }: TenantOnboardingModalProps) {
@@ -38,9 +40,9 @@ export function TenantOnboardingModal({
   const [slug, setSlug] = useState('');
   const [tagline, setTagline] = useState('Authentic Dining & Smart QR Ordering');
   const [city, setCity] = useState('Lahore, Pakistan');
-  const [primary, setPrimary] = useState('#0D6EFD');
-  const [accent, setAccent] = useState('#0D6EFD');
-  const [surface, setSurface] = useState('#F4F8FB');
+  const [primary, setPrimary] = useState('#176B52');
+  const [accent, setAccent] = useState('#176B52');
+  const [surface, setSurface] = useState('#F6F7F3');
   const [currency, setCurrency] = useState<CurrencyCode>('PKR');
   const [taxRate, setTaxRate] = useState(16);
   const [serviceChargeRate, setServiceChargeRate] = useState(0);
@@ -58,9 +60,9 @@ export function TenantOnboardingModal({
 
   const [logoUrl, setLogoUrl] = useState('');
   const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [ownerName, setOwnerName] = useState('');
-  const [ownerEmail, setOwnerEmail] = useState('');
-  const [ownerPassword, setOwnerPassword] = useState('');
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [slugError, setSlugError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setTab('brand');
@@ -86,9 +88,9 @@ export function TenantOnboardingModal({
       setSlug('');
       setTagline('Authentic Dining & Smart QR Ordering');
       setCity('Lahore, Pakistan');
-      setPrimary('#0D6EFD');
-      setAccent('#0D6EFD');
-      setSurface('#F4F8FB');
+      setPrimary('#176B52');
+      setAccent('#176B52');
+      setSurface('#F6F7F3');
       setCurrency('PKR');
       setTaxRate(16);
       setServiceChargeRate(0);
@@ -103,23 +105,39 @@ export function TenantOnboardingModal({
         enable_split_bill: true,
         dual_language_urdu: true,
       });
-      setOwnerName('');
-      setOwnerEmail('');
-      setOwnerPassword('');
       setLogoUrl('');
     }
+    setLogoError(null);
+    setSlugError(null);
+    setSaving(false);
   }, [editingTenant, open]);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanSlug = (slug || name)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    if (!name.trim() || !cleanSlug) return;
+    if (!name.trim() || !cleanSlug) {
+      setSlugError('Please enter a valid restaurant name and URL slug.');
+      setTab('brand');
+      return;
+    }
 
+    const isDuplicate = existingSlugs.some(
+      (s) =>
+        s.toLowerCase() === cleanSlug.toLowerCase() &&
+        (!editingTenant || editingTenant.slug.toLowerCase() !== cleanSlug.toLowerCase())
+    );
+    if (isDuplicate) {
+      setSlugError(`Slug "/m/${cleanSlug}" is already in use. Choose a unique slug.`);
+      setTab('brand');
+      return;
+    }
+
+    setSlugError(null);
     const payload: TenantConfig = {
       id: editingTenant?.id || `tenant-${Date.now()}`,
       slug: cleanSlug,
@@ -145,13 +163,18 @@ export function TenantOnboardingModal({
       isActive: editingTenant?.isActive ?? true,
     };
 
-    onSave(payload, Boolean(editingTenant));
-    onClose();
+    setSaving(true);
+    try {
+      const ok = await onSave(payload, Boolean(editingTenant));
+      if (ok) onClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[120] bg-[#0B221B]/50 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -160,14 +183,14 @@ export function TenantOnboardingModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+        className="w-full sm:max-w-2xl bg-white dark:bg-[#14201B] rounded-t-[22px] sm:rounded-[20px] border border-[#DCE5DE] dark:border-[#25372E] shadow-[0_24px_60px_-15px_rgba(16,58,45,0.32)] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3.5rem)] flex flex-col overflow-hidden my-auto"
       >
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-5 py-4 bg-gradient-to-b from-[#F4F8F5] to-white dark:from-[#1A2922] dark:to-[#14201B] border-b border-[#E3EAE5] dark:border-[#25372E] flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">
+            <h2 className="text-base font-bold text-[#202C26] dark:text-[#F2F5F0]">
               {editingTenant ? `Edit ${editingTenant.name}` : 'Onboard Client Restaurant'}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#68736C] dark:text-[#9AA89F]">
               Configure white-label branding, theme, currency, and commercial modules.
             </p>
           </div>
@@ -175,21 +198,21 @@ export function TenantOnboardingModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"
+            className="w-9 h-9 rounded-[10px] border border-[#E3E8DF] bg-[#F6F7F3] text-[#68736C] hover:text-[#202C26] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 2-Tab Navigation */}
-        <div className="px-4 pt-3 border-b border-slate-100 flex gap-2">
+        <div className="px-4 pt-3 border-b border-[#E3E8DF] dark:border-[#25372E] flex gap-2">
           <button
             type="button"
             onClick={() => setTab('brand')}
-            className={`px-4 min-h-[42px] rounded-t-xl text-xs font-extrabold inline-flex items-center gap-1.5 border-b-2 transition ${
+            className={`px-4 min-h-[42px] text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition ${
               tab === 'brand'
-                ? 'border-[#0D6EFD] text-[#0D6EFD]'
-                : 'border-transparent text-slate-500'
+                ? 'border-[#176B52] text-[#176B52]'
+                : 'border-transparent text-[#68736C]'
             }`}
           >
             <Palette className="w-4 h-4" />
@@ -198,10 +221,10 @@ export function TenantOnboardingModal({
           <button
             type="button"
             onClick={() => setTab('account')}
-            className={`px-4 min-h-[42px] rounded-t-xl text-xs font-extrabold inline-flex items-center gap-1.5 border-b-2 transition ${
+            className={`px-4 min-h-[42px] text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition ${
               tab === 'account'
-                ? 'border-[#0D6EFD] text-[#0D6EFD]'
-                : 'border-transparent text-slate-500'
+                ? 'border-[#176B52] text-[#176B52]'
+                : 'border-transparent text-[#68736C]'
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
@@ -214,7 +237,7 @@ export function TenantOnboardingModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Restaurant Name *
                   </label>
                   <input
@@ -223,49 +246,65 @@ export function TenantOnboardingModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Spice Village"
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl"
+                    className="w-full px-3 min-h-[42px] text-xs border border-[#D2DAD0] dark:border-[#25372E] rounded-[10px] bg-white dark:bg-[#0D1512] text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#0E1F18] dark:text-[#F2F5F0] mb-1">
                     URL Slug (/m/[slug]) *
                   </label>
                   <input
                     type="text"
                     required
                     value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
+                    onChange={(e) => {
+                      setSlug(e.target.value);
+                      if (slugError) setSlugError(null);
+                    }}
                     placeholder="spice-village"
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl"
+                    aria-invalid={Boolean(slugError)}
+                    className={`w-full px-3 min-h-[42px] text-xs border rounded-[10px] bg-white dark:bg-[#0D1512] text-[#0E1F18] dark:text-[#F2F5F0] focus:outline-none ${
+                      slugError
+                        ? 'border-[#B94848] bg-[#FDF6F6] focus:border-[#B94848]'
+                        : 'border-[#CFDAD2] dark:border-[#25372E] focus:border-[#0F6B4E]'
+                    }`}
                   />
+                  {slugError && (
+                    <p role="alert" className="mt-1 text-[11px] font-medium text-[#B94848] flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{slugError}</span>
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">City</label>
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
+                    City
+                  </label>
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl"
+                    className="w-full px-3 min-h-[42px] text-xs border border-[#D2DAD0] dark:border-[#25372E] rounded-[10px] bg-white dark:bg-[#0D1512] text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     WhatsApp Number
                   </label>
                   <input
                     type="text"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl"
+                    className="w-full px-3 min-h-[42px] text-xs border border-[#D2DAD0] dark:border-[#25372E] rounded-[10px] bg-white dark:bg-[#0D1512] text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1.5">
                   Color Presets
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -278,7 +317,7 @@ export function TenantOnboardingModal({
                         setAccent(p.accent);
                         setSurface(p.surface);
                       }}
-                      className="px-3 min-h-[38px] rounded-xl border border-slate-200 text-xs font-bold flex items-center gap-2 hover:bg-slate-50"
+                      className="px-3 min-h-[38px] rounded-[10px] border border-[#E3E8DF] text-xs font-semibold text-[#202C26] flex items-center gap-2 hover:bg-[#EDF1EA] transition"
                     >
                       <span
                         className="w-3.5 h-3.5 rounded-full"
@@ -292,13 +331,13 @@ export function TenantOnboardingModal({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Currency
                   </label>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                    className="w-full px-3 min-h-[44px] text-xs font-bold border border-slate-200 rounded-xl bg-white"
+                    className="w-full px-3 min-h-[42px] text-xs font-semibold border border-[#D2DAD0] rounded-[10px] bg-white"
                   >
                     {CURRENCIES.map((c) => (
                       <option key={c} value={c}>
@@ -308,7 +347,7 @@ export function TenantOnboardingModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Tax Rate (%)
                   </label>
                   <input
@@ -317,11 +356,11 @@ export function TenantOnboardingModal({
                     max={50}
                     value={taxRate}
                     onChange={(e) => setTaxRate(Number(e.target.value))}
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl tabular-nums"
+                    className="w-full px-3 min-h-[42px] text-xs border border-[#D2DAD0] rounded-[10px] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Service (%)
                   </label>
                   <input
@@ -330,13 +369,13 @@ export function TenantOnboardingModal({
                     max={30}
                     value={serviceChargeRate}
                     onChange={(e) => setServiceChargeRate(Number(e.target.value))}
-                    className="w-full px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl tabular-nums"
+                    className="w-full px-3 min-h-[42px] text-xs border border-[#D2DAD0] rounded-[10px] tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                   Restaurant Logo (Supabase Storage)
                 </label>
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -345,9 +384,9 @@ export function TenantOnboardingModal({
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://..."
-                    className="flex-1 px-3 min-h-[44px] text-xs border border-slate-200 rounded-xl"
+                    className="flex-1 px-3 min-h-[42px] text-xs border border-[#D2DAD0] rounded-[10px]"
                   />
-                  <label className="min-h-[44px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                  <label className="min-h-[42px] px-3.5 rounded-[10px] bg-[#EDF1EA] hover:bg-[#E3E8DF] text-[#202C26] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
                     <span>{uploadingLogo ? 'Uploading…' : 'Upload Logo'}</span>
                     <input
@@ -357,35 +396,55 @@ export function TenantOnboardingModal({
                       disabled={uploadingLogo}
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
-                        if (!file || !supabase) return;
+                        if (!file) return;
+                        if (!supabase) {
+                          setLogoError('Supabase storage is not configured.');
+                          return;
+                        }
+                        setLogoError(null);
                         const folder = editingTenant?.id || slug || 'new';
                         const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
                         setUploadingLogo(true);
                         const path = `${folder}/${Date.now()}.${ext}`;
-                        const { error: upErr } = await supabase.storage
-                          .from('restaurant-logos')
-                          .upload(path, file, { upsert: false, contentType: file.type });
-                        setUploadingLogo(false);
-                        if (!upErr) {
-                          const { data } = supabase.storage
+                        try {
+                          const { error: upErr } = await supabase.storage
                             .from('restaurant-logos')
-                            .getPublicUrl(path);
-                          setLogoUrl(data.publicUrl);
+                            .upload(path, file, { upsert: false, contentType: file.type });
+                          if (upErr) {
+                            setLogoError(upErr.message || 'Logo upload failed. Check storage bucket permissions.');
+                          } else {
+                            const { data } = supabase.storage
+                              .from('restaurant-logos')
+                              .getPublicUrl(path);
+                            setLogoUrl(data.publicUrl);
+                          }
+                        } catch (err) {
+                          setLogoError(
+                            err instanceof Error ? err.message : 'Unexpected error uploading logo.'
+                          );
+                        } finally {
+                          setUploadingLogo(false);
                         }
                       }}
                     />
                   </label>
                 </div>
+                {logoError && (
+                  <p role="alert" className="mt-1.5 text-[11px] font-medium text-[#B94848] flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{logoError}</span>
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                   Storefront Theme
                 </label>
                 <select
                   value={menuTheme}
                   onChange={(e) => setMenuTheme(e.target.value as MenuThemeId)}
-                  className="w-full px-3 min-h-[44px] text-xs font-bold border border-slate-200 rounded-xl bg-white"
+                  className="w-full px-3 min-h-[42px] text-xs font-semibold border border-[#D2DAD0] rounded-[10px] bg-white"
                 >
                   {STOREFRONT_THEMES.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -397,75 +456,60 @@ export function TenantOnboardingModal({
             </>
           ) : (
             <>
-              <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5">
-                <p className="text-xs font-extrabold text-sky-900">
-                  Initial Owner Account (Optional — creates Owner login in Owner Admin Staff tab if omitted)
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <input
-                    type="text"
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="Owner Full Name"
-                    className="px-3 min-h-[44px] text-xs bg-white border border-sky-200 rounded-xl"
-                  />
-                  <input
-                    type="email"
-                    value={ownerEmail}
-                    onChange={(e) => setOwnerEmail(e.target.value)}
-                    placeholder="owner@restaurant.com"
-                    className="px-3 min-h-[44px] text-xs bg-white border border-sky-200 rounded-xl"
-                  />
-                  <input
-                    type="password"
-                    value={ownerPassword}
-                    onChange={(e) => setOwnerPassword(e.target.value)}
-                    placeholder="Temp Password"
-                    className="px-3 min-h-[44px] text-xs bg-white border border-sky-200 rounded-xl"
-                  />
+              <div className="p-3.5 rounded-[12px] bg-[#E3F0EA] border border-[#B8D4C6] flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#0F6B4E] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-[#0E2F24]">
+                    Owner Login Provisioned Separately
+                  </p>
+                  <p className="text-[11.5px] text-[#42524A] leading-relaxed">
+                    To protect Supabase Auth security, owner login credentials are created
+                    separately via Supabase Auth / the Owner Admin Staff tab after this
+                    restaurant workspace is onboarded.
+                  </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between cursor-pointer">
-                  <span className="text-xs font-extrabold text-slate-800">
+                <label className="p-3 rounded-[12px] border border-[#E3E8DF] flex items-center justify-between cursor-pointer">
+                  <span className="text-xs font-semibold text-[#202C26]">
                     Enable Table QR Mode
                   </span>
                   <input
                     type="checkbox"
                     checked={enableTableQr}
                     onChange={(e) => setEnableTableQr(e.target.checked)}
-                    className="w-4 h-4 accent-[#0D6EFD]"
+                    className="w-4 h-4 accent-[#176B52]"
                   />
                 </label>
-                <label className="p-3 rounded-2xl border border-slate-200 flex items-center justify-between cursor-pointer">
-                  <span className="text-xs font-extrabold text-slate-800">
+                <label className="p-3 rounded-[12px] border border-[#E3E8DF] flex items-center justify-between cursor-pointer">
+                  <span className="text-xs font-semibold text-[#202C26]">
                     Enable POS &amp; Kitchen KDS
                   </span>
                   <input
                     type="checkbox"
                     checked={enablePosKds}
                     onChange={(e) => setEnablePosKds(e.target.checked)}
-                    className="w-4 h-4 accent-[#0D6EFD]"
+                    className="w-4 h-4 accent-[#176B52]"
                   />
                 </label>
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-extrabold text-slate-700">Feature Flags</p>
+                <p className="text-xs font-bold text-[#202C26]">Feature Flags</p>
                 {(Object.keys(featureFlags) as Array<keyof FeatureFlags>).map((flag) => (
                   <label
                     key={flag}
-                    className="p-3 rounded-xl border border-slate-200 flex items-center justify-between cursor-pointer"
+                    className="p-3 rounded-[10px] border border-[#E3E8DF] flex items-center justify-between cursor-pointer"
                   >
-                    <span className="text-xs font-bold text-slate-700">{flag}</span>
+                    <span className="text-xs font-semibold text-[#68736C]">{flag}</span>
                     <input
                       type="checkbox"
                       checked={featureFlags[flag]}
                       onChange={(e) =>
                         setFeatureFlags((prev) => ({ ...prev, [flag]: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#0D6EFD]"
+                      className="w-4 h-4 accent-[#176B52]"
                     />
                   </label>
                 ))}
@@ -474,19 +518,27 @@ export function TenantOnboardingModal({
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 safe-bottom">
+        <div className="p-4 border-t border-[#E3E8DF] bg-[#F6F7F3] flex items-center justify-end gap-2 safe-bottom">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-slate-700"
+            className="min-h-[42px] px-4 rounded-[10px] bg-white border border-[#D2DAD0] text-xs font-semibold text-[#202C26] hover:bg-[#EDF1EA] transition"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 rounded-xl bg-[#0D6EFD] text-white text-xs font-extrabold shadow-sm"
+            disabled={saving}
+            className="min-h-[42px] px-5 rounded-[10px] bg-[#0F6B4E] hover:bg-[#0B523B] text-white text-xs font-semibold shadow-card inline-flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed transition"
           >
-            {editingTenant ? 'Save Restaurant' : 'Create Restaurant'}
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>
+              {saving
+                ? 'Saving…'
+                : editingTenant
+                ? 'Save Restaurant'
+                : 'Create Restaurant'}
+            </span>
           </button>
         </div>
       </form>

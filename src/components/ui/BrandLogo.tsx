@@ -2,10 +2,16 @@
 
 import React, { useState } from 'react';
 
+export const DEFAULT_BRAND_NAME = 'Karobar Jadeed';
+
+export function getDisplayBrandName(tenantName?: string | null): string {
+  return tenantName?.trim() || DEFAULT_BRAND_NAME;
+}
+
 export interface BrandLogoProps {
   /** Optional white-label tenant logo URL. Falls back to the KJ mark when absent or broken. */
   logoUrl?: string | null;
-  /** Optional white-label tenant display name. Defaults to "Karobar Jadeed POS". */
+  /** Optional white-label tenant display name. Defaults to "Karobar Jadeed". */
   tenantName?: string | null;
   /** Optional compact subtitle below the brand name (hidden in compact mode). */
   subtitle?: string | null;
@@ -19,9 +25,9 @@ export interface BrandLogoProps {
 }
 
 const SIZE_MAP: Record<NonNullable<BrandLogoProps['size']>, { box: string; text: string }> = {
-  sm: { box: 'w-8 h-8 rounded-lg text-xs', text: 'text-sm' },
-  md: { box: 'w-10 h-10 rounded-xl text-sm', text: 'text-base' },
-  lg: { box: 'w-12 h-12 rounded-2xl text-base', text: 'text-lg' },
+  sm: { box: 'w-8 h-8 rounded-[9px] text-xs', text: 'text-sm' },
+  md: { box: 'w-10 h-10 rounded-[10px] text-sm', text: 'text-base' },
+  lg: { box: 'w-12 h-12 rounded-[14px] text-base', text: 'text-lg' },
 };
 
 export function BrandLogo({
@@ -38,15 +44,15 @@ export function BrandLogo({
   const showImage = Boolean(logoUrl && logoUrl.trim() && !imgFailed);
   const sizing = SIZE_MAP[size];
 
-  const primaryTextClass = tone === 'dark' ? 'text-white' : 'text-[#111827] dark:text-white';
+  const primaryTextClass = tone === 'dark' ? 'text-white' : 'text-[#202C26] dark:text-[#F2F5F0]';
   const mutedTextClass =
-    tone === 'dark' ? 'text-[#94A3B8]' : 'text-[#6B7280] dark:text-[#94A3B8]';
+    tone === 'dark' ? 'text-[#B8CEC4]' : 'text-[#68736C] dark:text-[#9AA89F]';
 
   return (
     <div className={`inline-flex items-center gap-2.5 min-w-0 ${className}`}>
       {showImage ? (
         <div
-          className={`${sizing.box} shrink-0 overflow-hidden bg-white border border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-center shadow-card`}
+          className={`${sizing.box} shrink-0 overflow-hidden bg-white border border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-center shadow-card`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -58,12 +64,15 @@ export function BrandLogo({
         </div>
       ) : (
         <div
-          className={`${sizing.box} shrink-0 bg-white border border-[#E5E7EB] p-0.5 flex items-center justify-center shadow-card overflow-hidden`}
+          className={`${sizing.box} shrink-0 bg-white border border-[#E3E8DF] dark:border-[#25372E] p-0.5 flex items-center justify-center shadow-card overflow-hidden`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/kj-mark.png"
+            src="/kj-mark.webp"
             alt="Karobar Jadeed"
+            width={40}
+            height={40}
+            decoding="async"
             className="w-full h-full object-contain"
           />
         </div>

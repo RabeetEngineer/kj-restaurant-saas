@@ -169,7 +169,7 @@ export function CsvMenuImporter() {
       )}
 
       {result && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3 text-xs font-semibold text-[#0D6EFD]">
+        <div className="mt-3 flex items-start gap-2 rounded-[10px] bg-[#E7F3EC] border border-[#C3E2CF] p-3 text-xs font-semibold text-[#26845B]">
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           Import complete: {result.added} added, {result.updated} updated, {result.skipped} skipped. New dishes are live on
           the QR menu now.
@@ -178,14 +178,14 @@ export function CsvMenuImporter() {
 
       {rows.length > 0 && (
         <div className="mt-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
-            <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#0D6EFD] border border-[#BFDBFE]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-[#E6F1EB] text-[#176B52] border border-[#C5DDD1]">
               {analysis.fresh} new
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+            <span className="px-2.5 py-1 rounded-full bg-[#F5EFE4] text-[#B38A4A] border border-[#E5D7BE]">
               {analysis.existing} already on menu
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="px-2.5 py-1 rounded-full bg-[#F9EAEA] text-[#C45454] border border-[#ECCACA]">
               {analysis.invalid} with errors
             </span>
           </div>
@@ -224,7 +224,7 @@ export function CsvMenuImporter() {
                             {mode === 'update' ? 'Will update' : 'Will skip (exists)'}
                           </span>
                         ) : (
-                          <span className="text-[#0D6EFD] font-bold">Will add</span>
+                          <span className="text-[#176B52] font-bold">Will add</span>
                         )}
                       </td>
                     </tr>

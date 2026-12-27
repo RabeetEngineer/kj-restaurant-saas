@@ -1,14 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import {
-  BarChart3,
-  QrCode,
-  Settings,
-  Users,
-  Utensils,
-} from 'lucide-react';
+import React from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { resolveAdminTab, type AdminSectionTab } from '@/components/layout/AdminTopTabs';
 import { useTenant } from '@/features/tenants';
 import { useMenu } from '@/features/menu';
 import { useOrders } from '@/features/orders';
@@ -25,33 +19,21 @@ interface AdminPanelProps {
   onTestScan: (table: string) => void;
 }
 
-type AdminTab = 'overview' | 'menu' | 'tables' | 'staff' | 'settings';
-
-const ADMIN_TABS: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-  { id: 'overview', label: 'Overview & Analytics', icon: <BarChart3 className="w-4 h-4" /> },
-  { id: 'menu', label: 'Menu & Categories', icon: <Utensils className="w-4 h-4" /> },
-  { id: 'tables', label: 'Tables & QR Standees', icon: <QrCode className="w-4 h-4" /> },
-  { id: 'staff', label: 'Staff & Roles', icon: <Users className="w-4 h-4" /> },
-  { id: 'settings', label: 'Import / Export & Settings', icon: <Settings className="w-4 h-4" /> },
-];
-
 export function AdminPanel({ onTestScan }: AdminPanelProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const activeTab: AdminSectionTab = resolveAdminTab(searchParams?.get('tab'));
 
-  useEffect(() => {
-    const tabParam = searchParams?.get('tab');
-    if (
-      tabParam === 'menu' ||
-      tabParam === 'tables' ||
-      tabParam === 'staff' ||
-      tabParam === 'settings'
-    ) {
-      setActiveTab(tabParam);
-    } else if (tabParam === 'analytics' || tabParam === 'overview') {
-      setActiveTab('overview');
+  const handleNavigateTab = (nextTab: AdminSectionTab) => {
+    const params = new URLSearchParams(searchParams?.toString() || '');
+    if (nextTab === 'overview') {
+      params.delete('tab');
+    } else {
+      params.set('tab', nextTab);
     }
-  }, [searchParams]);
+    const qs = params.toString();
+    router.replace(qs ? `/admin?${qs}` : '/admin', { scroll: false });
+  };
 
   const {
     tenant,
@@ -80,6 +62,7 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
     updateMenuItem,
     deleteMenuItem,
     addCategory,
+    updateCategory,
     deleteCategory,
     addTable,
     deleteTable,
@@ -94,7 +77,7 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
 
   if (tenantLoading || menuLoading || ordersLoading) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-3.5">
         <SkeletonState variant="kpis" count={4} />
         <SkeletonState variant="list" count={4} />
       </div>
@@ -115,37 +98,7 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
   }
 
   return (
-    <div className="space-y-5">
-      {/* 5-Tab Owner Portal Navigation */}
-      <div className="bg-white dark:bg-[#111A2E] rounded-xl p-1.5 border border-[#E5E7EB] dark:border-[#1E293B] shadow-card">
-        <div
-          role="tablist"
-          aria-label="Owner Admin sections"
-          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
-        >
-          {ADMIN_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3.5 h-9 rounded-lg text-xs font-semibold whitespace-nowrap border transition ${
-                  active
-                    ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#0D6EFD]'
-                    : 'border-transparent text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] hover:bg-[#F3F4F6] dark:hover:bg-slate-800'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+    <div className="space-y-3.5">
       {activeTab === 'overview' && (
         <AdminDashboardView
           tenant={tenant}
@@ -159,7 +112,7 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
             refetchOrders();
             triggerToast('Synced', 'Dashboard metrics refreshed.');
           }}
-          onNavigateTab={setActiveTab}
+          onNavigateTab={handleNavigateTab}
         />
       )}
 
@@ -177,6 +130,7 @@ export function AdminPanel({ onTestScan }: AdminPanelProps) {
           onUpdateMenuItem={updateMenuItem}
           onDeleteMenuItem={deleteMenuItem}
           onAddCategory={addCategory}
+          onUpdateCategory={updateCategory}
           onDeleteCategory={deleteCategory}
           onUploadImage={uploadMenuImage}
         />

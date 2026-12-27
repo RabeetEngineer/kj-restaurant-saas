@@ -126,7 +126,6 @@ export function PosTablesView({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Left: Floor Map + Active Orders Strip */}
       <div className="lg:col-span-8 space-y-5">
-        {/* Zone filter pills & legend */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
             {zones.map((z) => {
@@ -136,10 +135,10 @@ export function PosTablesView({
                   key={z}
                   type="button"
                   onClick={() => setZone(z)}
-                  className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold border transition min-h-[38px] ${
+                  className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border transition min-h-[38px] ${
                     active
-                      ? 'bg-[#111827] dark:bg-white text-white dark:text-[#111827] border-transparent shadow-sm'
-                      : 'bg-white dark:bg-[#111A2E] text-[#64748B] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#0D6EFD]/60'
+                      ? 'bg-[#176B52] text-white border-[#176B52] shadow-card'
+                      : 'bg-white dark:bg-[#14201B] text-[#68736C] dark:text-[#9AA89F] border-[#E3E8DF] dark:border-[#25372E] hover:border-[#C5DDD1] hover:text-[#176B52]'
                   }`}
                 >
                   {z}
@@ -148,22 +147,18 @@ export function PosTablesView({
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+          <div className="flex items-center gap-3 text-[11px] font-semibold text-[#68736C] dark:text-[#9AA89F]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#0D6EFD]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#176B52]" />
               Available
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#C48A32]" />
               Occupied
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#26845B]" />
               Ready to Pay
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
-              Reserved
             </span>
           </div>
         </div>
@@ -176,22 +171,22 @@ export function PosTablesView({
               entry.state === 'available'
                 ? {
                     label: 'Available',
-                    ring: 'border-[#0D6EFD]/40 hover:border-[#0D6EFD]',
-                    bg: 'bg-[#EFF6FF] dark:bg-[#0D6EFD]/10',
-                    badge: 'bg-[#0D6EFD] text-white',
+                    ring: 'border-[#C5DDD1] hover:border-[#176B52]',
+                    bg: 'bg-[#E6F1EB]/70 dark:bg-[#176B52]/15',
+                    badge: 'bg-[#176B52] text-white',
                   }
                 : entry.state === 'cooking'
                 ? {
                     label: 'Occupied',
-                    ring: 'border-[#F59E0B]/50 hover:border-[#F59E0B]',
-                    bg: 'bg-amber-50/70 dark:bg-[#F59E0B]/10',
-                    badge: 'bg-[#F59E0B] text-white',
+                    ring: 'border-[#EAD3AC] hover:border-[#C48A32]',
+                    bg: 'bg-[#FAF1E2] dark:bg-[#C48A32]/15',
+                    badge: 'bg-[#C48A32] text-white',
                   }
                 : {
                     label: 'Ready to Pay',
-                    ring: 'border-teal-500/50 hover:border-teal-500',
-                    bg: 'bg-teal-50/70 dark:bg-teal-500/10',
-                    badge: 'bg-teal-600 text-white',
+                    ring: 'border-[#C3E2CF] hover:border-[#26845B]',
+                    bg: 'bg-[#E7F3EC] dark:bg-[#26845B]/20',
+                    badge: 'bg-[#26845B] text-white',
                   };
 
             return (
@@ -199,27 +194,27 @@ export function PosTablesView({
                 key={entry.tbl}
                 type="button"
                 onClick={() => onSelectTable(entry.tbl)}
-                className={`text-start p-4 rounded-2xl border-2 transition flex flex-col justify-between min-h-[132px] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/50 ${
+                className={`text-start p-4 rounded-[14px] border-2 transition flex flex-col justify-between min-h-[132px] shadow-card focus:outline-none focus:ring-2 focus:ring-[#176B52]/35 ${
                   statusConfig.bg
                 } ${
                   selected
-                    ? 'border-[#0D6EFD] ring-2 ring-[#0D6EFD]/25 shadow-md'
+                    ? 'border-[#176B52] ring-2 ring-[#176B52]/25'
                     : statusConfig.ring
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  <span className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                     {entry.tbl}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${statusConfig.badge}`}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusConfig.badge}`}
                   >
                     {statusConfig.label}
                   </span>
                 </div>
 
                 <div className="mt-3 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                  <div className="flex items-center justify-between text-[11px] text-[#68736C] dark:text-[#9AA89F]">
                     <span className="inline-flex items-center gap-1">
                       <Users className="w-3 h-3" />
                       {inferCapacity(entry.tbl)}
@@ -229,7 +224,7 @@ export function PosTablesView({
                       {elapsedLabel(entry.open)}
                     </span>
                   </div>
-                  <p className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
+                  <p className="text-sm font-extrabold text-[#202C26] dark:text-[#F2F5F0] tabular-nums">
                     {entry.total > 0 ? formatMoney(entry.total) : '—'}
                   </p>
                 </div>
@@ -239,15 +234,15 @@ export function PosTablesView({
         </div>
 
         {/* Compact Active Orders Strip */}
-        <section className="bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-4 space-y-3">
+        <section className="bg-white dark:bg-[#14201B] rounded-[14px] border border-[#E3E8DF] dark:border-[#25372E] p-4 space-y-3 shadow-card">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B] dark:text-[#94A3B8]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#68736C] dark:text-[#9AA89F]">
               Active Orders ({activeOrders.length})
             </h3>
           </div>
 
           {activeOrders.length === 0 ? (
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] py-3">
+            <p className="text-xs text-[#68736C] dark:text-[#9AA89F] py-3">
               No active kitchen tickets right now.
             </p>
           ) : (
@@ -255,8 +250,8 @@ export function PosTablesView({
               {activeOrders.map((ord) => {
                 const statusBadge =
                   ord.status === 'ready'
-                    ? 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-[#F59E0B]/20 dark:text-[#F59E0B]';
+                    ? 'bg-[#E7F3EC] text-[#26845B]'
+                    : 'bg-[#FAF1E2] text-[#C48A32]';
                 const statusText = ord.status === 'ready' ? 'Ready' : 'Preparing';
 
                 return (
@@ -264,17 +259,17 @@ export function PosTablesView({
                     key={ord.id}
                     type="button"
                     onClick={() => onSelectTable(ord.table)}
-                    className="shrink-0 w-48 text-start p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#0D6EFD] transition space-y-1.5"
+                    className="shrink-0 w-48 text-start p-3 rounded-[10px] bg-[#F6F7F3] dark:bg-[#0D1512] border border-[#E3E8DF] dark:border-[#25372E] hover:border-[#176B52] transition space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      <span className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                         {ord.id}
                       </span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge}`}>
                         {statusText}
                       </span>
                     </div>
-                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                    <p className="text-[11px] font-medium text-[#68736C] dark:text-[#9AA89F] truncate">
                       {ord.table} • {ord.items.reduce((s, i) => s + i.qty, 0)} items
                     </p>
                   </button>
@@ -286,54 +281,53 @@ export function PosTablesView({
       </div>
 
       {/* Right Sticky Table Detail Drawer */}
-      <aside className="lg:col-span-4 bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-sm p-4 sm:p-5 space-y-4 lg:sticky lg:top-[82px] h-fit">
+      <aside className="lg:col-span-4 bg-white dark:bg-[#14201B] rounded-[14px] border border-[#E3E8DF] dark:border-[#25372E] shadow-card p-4 sm:p-5 space-y-4 lg:sticky lg:top-[82px] h-fit">
         {selectedEntry ? (
           <>
-            <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-3">
+            <div className="flex items-start justify-between gap-2 border-b border-[#E3E8DF] dark:border-[#25372E] pb-3">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                <h2 className="text-base font-bold text-[#202C26] dark:text-[#F2F5F0]">
                   {selectedEntry.tbl}
                 </h2>
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+                <p className="text-xs text-[#68736C] dark:text-[#9AA89F] mt-0.5">
                   {inferCapacity(selectedEntry.tbl)} • {elapsedLabel(selectedEntry.open)}
                 </p>
               </div>
-              <span className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
+              <span className="text-base font-extrabold text-[#176B52] tabular-nums">
                 {formatMoney(selectedEntry.total)}
               </span>
             </div>
 
-            {/* Order Progress Bar: Sent -> Cooking -> Ready */}
+            {/* Order Progress Bar */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className={stage >= 1 ? 'text-[#0D6EFD]' : 'text-[#64748B]'}>Sent</span>
-                <span className={stage >= 2 ? 'text-[#F59E0B]' : 'text-[#64748B]'}>Cooking</span>
-                <span className={stage >= 3 ? 'text-teal-500' : 'text-[#64748B]'}>Ready</span>
+                <span className={stage >= 1 ? 'text-[#176B52]' : 'text-[#A1AAA2]'}>Sent</span>
+                <span className={stage >= 2 ? 'text-[#C48A32]' : 'text-[#A1AAA2]'}>Cooking</span>
+                <span className={stage >= 3 ? 'text-[#26845B]' : 'text-[#A1AAA2]'}>Ready</span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+              <div className="h-2 rounded-full bg-[#EDF1EA] dark:bg-[#1B2A23] overflow-hidden flex">
                 <div
                   className={`h-full transition-all duration-300 ${
                     stage === 3
-                      ? 'w-full bg-teal-500'
+                      ? 'w-full bg-[#26845B]'
                       : stage === 2
-                      ? 'w-2/3 bg-[#F59E0B]'
+                      ? 'w-2/3 bg-[#C48A32]'
                       : stage === 1
-                      ? 'w-1/3 bg-[#0D6EFD]'
+                      ? 'w-1/3 bg-[#176B52]'
                       : 'w-0'
                   }`}
                 />
               </div>
             </div>
 
-            {/* Live Order Items */}
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {selectedItems.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-dashed border-[#E2E8F0] dark:border-[#1E293B] text-center">
-                  <CheckCircle2 className="w-5 h-5 text-[#0D6EFD] mx-auto mb-1.5" />
-                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="p-4 rounded-[12px] bg-[#F6F7F3] dark:bg-[#0D1512] border border-dashed border-[#D2DAD0] dark:border-[#25372E] text-center">
+                  <CheckCircle2 className="w-5 h-5 text-[#176B52] mx-auto mb-1.5" />
+                  <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0]">
                     Table is available
                   </p>
-                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+                  <p className="text-[11px] text-[#68736C] dark:text-[#9AA89F] mt-0.5">
                     Tap &ldquo;Add More Items&rdquo; to start a new order.
                   </p>
                 </div>
@@ -341,19 +335,19 @@ export function PosTablesView({
                 selectedItems.map((line, idx) => (
                   <div
                     key={`${line.lineKey ?? line.id}-${idx}`}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1220] border border-[#E2E8F0] dark:border-[#1E293B]"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-[10px] bg-[#F6F7F3] dark:bg-[#0D1512] border border-[#E3E8DF] dark:border-[#25372E]"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                         {line.qty}× {line.name}
                       </p>
                       {line.selectedPortion && (
-                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                        <p className="text-[10px] text-[#68736C] dark:text-[#9AA89F]">
                           {line.selectedPortion}
                         </p>
                       )}
                     </div>
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums shrink-0">
+                    <span className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] tabular-nums shrink-0">
                       {formatMoney(getItemPrice(line) * line.qty)}
                     </span>
                   </div>
@@ -361,12 +355,11 @@ export function PosTablesView({
               )}
             </div>
 
-            {/* Quick Action Buttons */}
-            <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+            <div className="space-y-2 pt-2 border-t border-[#E3E8DF] dark:border-[#25372E]">
               <button
                 type="button"
                 onClick={() => onAddMoreItems(selectedEntry.tbl)}
-                className="w-full min-h-[44px] rounded-xl bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm transition"
+                className="w-full min-h-[42px] rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-card transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add More Items</span>
@@ -376,17 +369,19 @@ export function PosTablesView({
                 type="button"
                 disabled={selectedEntry.open.length === 0}
                 onClick={() => onCheckoutTable(selectedEntry.tbl)}
-                className="w-full min-h-[42px] rounded-xl bg-[#111827] dark:bg-white text-white dark:text-[#111827] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-full min-h-[42px] rounded-[10px] bg-[#103A2D] hover:bg-[#176B52] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Checkout {selectedEntry.total > 0 ? formatMoney(selectedEntry.total) : ''}</span>
+                <span>
+                  Checkout {selectedEntry.total > 0 ? formatMoney(selectedEntry.total) : ''}
+                </span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => onTransferTable(selectedEntry.tbl)}
-                  className="min-h-[38px] rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 hover:border-[#F59E0B] transition"
+                  className="min-h-[38px] rounded-[10px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-[11px] font-semibold text-[#202C26] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1.5 hover:border-[#C48A32] hover:text-[#C48A32] transition"
                 >
                   <ArrowRightLeft className="w-3.5 h-3.5" />
                   <span>Transfer Table</span>
@@ -395,7 +390,7 @@ export function PosTablesView({
                   type="button"
                   disabled={selectedEntry.open.length === 0 || !enableSplitBill}
                   onClick={() => onSplitBill(selectedEntry.tbl)}
-                  className="min-h-[38px] rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 hover:border-[#0D6EFD] transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="min-h-[38px] rounded-[10px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-[11px] font-semibold text-[#202C26] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1.5 hover:border-[#176B52] hover:text-[#176B52] transition disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Split className="w-3.5 h-3.5" />
                   <span>Split Bill</span>
@@ -404,7 +399,7 @@ export function PosTablesView({
             </div>
           </>
         ) : (
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#68736C] dark:text-[#9AA89F]">
             No tables configured yet. Add tables in Owner Admin.
           </p>
         )}

@@ -17,8 +17,8 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/admin': ['owner', 'super_admin'],
   '/dashboard': ['owner', 'super_admin'],
   '/pos': ['cashier', 'owner', 'super_admin'],
-  '/orders': ['cashier', 'kitchen', 'owner', 'super_admin'],
-  '/reservations': ['cashier', 'owner', 'super_admin'],
+  '/orders': ['cashier', 'owner', 'super_admin'],
+  '/reservations': ['owner', 'super_admin'],
   '/tables': ['cashier', 'owner', 'super_admin'],
   '/kitchen': ['kitchen', 'owner', 'super_admin'],
 };

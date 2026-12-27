@@ -8,12 +8,14 @@ import React, {
   useEffect,
   useCallback,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import { FeatureFlags, MenuThemeId, TenantConfig, ToastMessage } from './types';
 import {
   supabase,
   isSupabaseConfigured,
   DbRestaurant,
   mapDbRestaurantToTenant,
+  sanitizeStorefrontTagline,
 } from '@/shared/lib/supabase';
 import { getContrastTextColor } from '@/shared/lib/color';
 import { useStaffSession } from '@/features/auth';
@@ -26,6 +28,12 @@ interface PriceableItem {
 
 export type DataSourceMode = 'supabase' | 'error' | 'loading';
 
+export interface TenantMutationResult {
+  ok: boolean;
+  error?: string;
+  tenant?: TenantConfig;
+}
+
 interface TenantContextValue {
   tenants: TenantConfig[];
   tenantId: string;
@@ -37,13 +45,16 @@ interface TenantContextValue {
   refetch: () => void;
   setTenantId: (id: string) => void;
   setTenantBySlug: (slug: string) => void;
-  updateTenant: (tenantId: string, partial: Partial<TenantConfig>) => void;
+  updateTenant: (
+    tenantId: string,
+    partial: Partial<TenantConfig>
+  ) => Promise<TenantMutationResult>;
   toggleFeatureFlag: (tenantId: string, flag: keyof FeatureFlags) => void;
   setMenuTheme: (tenantId: string, theme: MenuThemeId) => void;
   toggleTableQr: (tenantId: string) => void;
   togglePosKds: (tenantId: string) => void;
-  addTenant: (newTenant: TenantConfig) => void;
-  deleteTenant?: (tenantId: string) => void;
+  addTenant: (newTenant: TenantConfig) => Promise<TenantMutationResult>;
+  deleteTenant?: (tenantId: string) => Promise<void>;
   getItemPrice: (item: PriceableItem) => number;
   formatMoney: (amount: number) => string;
   toast: ToastMessage | null;
@@ -55,15 +66,16 @@ const DEFAULT_TENANT_SHELL: TenantConfig = {
   id: '',
   slug: '',
   name: 'Karobar Jadeed',
-  tagline: 'Smart Digital Dining & POS',
+  tagline: '',
   city: '',
-  primary: '#0B2559',
-  accent: '#059669',
-  surface: '#F4F8FB',
+  primary: '#176B52',
+  accent: '#176B52',
+  surface: '#F6F7F3',
   currency: 'PKR',
-  taxRate: 16,
+  taxRate: 0,
   serviceChargeRate: 0,
-  whatsapp: '923116343478',
+  deliveryFee: 0,
+  whatsapp: '',
   logoText: 'KJ',
   menuTheme: 'qsr',
   enableTableQr: false,
@@ -108,15 +120,16 @@ function normalizeTenantConfig(
     id: t.id,
     slug: t.slug,
     name: t.name,
-    tagline: t.tagline || 'Smart Digital Dining & POS',
-    city: t.city || '',
-    primary: t.primary || '#0B2559',
-    accent: t.accent || '#059669',
-    surface: t.surface || '#F4F8FB',
+    tagline: sanitizeStorefrontTagline(t.tagline),
+    city: (t.city || '').trim(),
+    primary: t.primary || '#176B52',
+    accent: t.accent || '#176B52',
+    surface: t.surface || '#F6F7F3',
     currency: t.currency || 'PKR',
-    taxRate: Number(t.taxRate ?? 16),
+    taxRate: Number(t.taxRate ?? 0),
     serviceChargeRate: Number(t.serviceChargeRate ?? 0),
-    whatsapp: t.whatsapp || '',
+    deliveryFee: Number(t.deliveryFee ?? 0) || 0,
+    whatsapp: (t.whatsapp || '').trim(),
     logoText: t.logoText || 'KJ',
     logoUrl: t.logoUrl,
     promos: t.promos,
@@ -126,6 +139,12 @@ function normalizeTenantConfig(
     menu_theme: menuTheme,
     enable_table_qr: enableTableQr,
     enable_pos_kds: enablePosKds,
+    waiters: Array.isArray(t.waiters)
+      ? t.waiters.map((w) => w.trim()).filter(Boolean)
+      : [],
+    savedCustomers: Array.isArray(t.savedCustomers)
+      ? t.savedCustomers.filter((c) => c && c.name.trim().length > 0)
+      : [],
     featureFlags: {
       enable_portions: t.featureFlags?.enable_portions ?? true,
       enable_addons: t.featureFlags?.enable_addons ?? true,
@@ -144,6 +163,7 @@ export function TenantProvider({
   children: React.ReactNode;
   initialSlug?: string;
 }) {
+  const pathname = usePathname();
   const [tenants, setTenants] = useState<TenantConfig[]>([]);
   const [tenantId, setTenantIdState] = useState<string>(initialSlug || '');
   const [dataSource, setDataSource] = useState<DataSourceMode>('loading');
@@ -154,6 +174,20 @@ export function TenantProvider({
   const { status: authStatus, role: authRole, restaurantId: authRestaurantId } = useStaffSession();
 
   const refetch = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  // C1: Sync ?tenant=<slug> query param on mount, navigation, and popstate
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const param = new URLSearchParams(window.location.search).get('tenant')?.trim();
+      if (param) {
+        setTenantIdState(param);
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -287,6 +321,10 @@ export function TenantProvider({
     menu_theme: target.menuTheme,
     enable_table_qr: Boolean(target.enableTableQr),
     enable_pos_kds: Boolean(target.enablePosKds),
+    city: target.city || '',
+    tagline: target.tagline || '',
+    waiters: Array.isArray(target.waiters) ? target.waiters : [],
+    saved_customers: Array.isArray(target.savedCustomers) ? target.savedCustomers : [],
   }), []);
 
   const syncTenantUpdateToSupabase = useCallback(
@@ -306,12 +344,21 @@ export function TenantProvider({
         | 'feature_flags'
         | 'is_active'
       >
-    ) => {
-      if (!supabase) return;
+    ): Promise<TenantMutationResult> => {
+      if (!supabase) {
+        setTenants((prev) =>
+          prev.map((t) =>
+            t.id === previous.id || t.slug === previous.slug ? previous : t
+          )
+        );
+        const message = 'Database connection is not configured.';
+        triggerToast('Save Failed', message, 'error');
+        return { ok: false, error: message };
+      }
       try {
         const enrichedFlags = buildEnrichedFlags(target);
         // Only write verified live public.restaurants columns.
-        // menu_theme, enable_table_qr & enable_pos_kds are persisted inside feature_flags JSONB.
+        // menu_theme, enable_table_qr, enable_pos_kds, city & tagline are persisted inside feature_flags JSONB.
         const fullPatch: Record<string, unknown> = {
           name: target.name,
           slug: target.slug,
@@ -346,13 +393,11 @@ export function TenantProvider({
               t.id === previous.id || t.slug === previous.slug ? previous : t
             )
           );
-          triggerToast(
-            'Save Failed',
+          const message =
             updErr?.message ||
-              'Permission denied or restaurant row not updated. Check RLS policy.',
-            'error'
-          );
-          return;
+            'Permission denied or restaurant row not updated. Check RLS policy.';
+          triggerToast('Save Failed', message, 'error');
+          return { ok: false, error: message };
         }
 
         const synced = mapDbRestaurantToTenant(data as DbRestaurant);
@@ -361,26 +406,29 @@ export function TenantProvider({
             t.id === synced.id || t.slug === synced.slug ? synced : t
           )
         );
+        return { ok: true, tenant: synced };
       } catch (err) {
         setTenants((prev) =>
           prev.map((t) =>
             t.id === previous.id || t.slug === previous.slug ? previous : t
           )
         );
-        triggerToast(
-          'Save Failed',
-          err instanceof Error ? err.message : 'Unable to persist change to Supabase.',
-          'error'
-        );
+        const message =
+          err instanceof Error ? err.message : 'Unable to persist change to Supabase.';
+        triggerToast('Save Failed', message, 'error');
+        return { ok: false, error: message };
       }
     },
     [buildEnrichedFlags, triggerToast]
   );
 
   const updateTenant = useCallback(
-    (targetId: string, partial: Partial<TenantConfig>) => {
+    async (
+      targetId: string,
+      partial: Partial<TenantConfig>
+    ): Promise<TenantMutationResult> => {
       const current = tenants.find((t) => t.id === targetId || t.slug === targetId);
-      if (!current) return;
+      if (!current) return { ok: false, error: 'Restaurant not found.' };
 
       const merged: TenantConfig = {
         ...current,
@@ -447,12 +495,16 @@ export function TenantProvider({
         partial.enableTableQr !== undefined ||
         partial.enable_table_qr !== undefined ||
         partial.enablePosKds !== undefined ||
-        partial.enable_pos_kds !== undefined
+        partial.enable_pos_kds !== undefined ||
+        partial.city !== undefined ||
+        partial.tagline !== undefined ||
+        partial.waiters !== undefined ||
+        partial.savedCustomers !== undefined
       ) {
         patchKeys.push('feature_flags');
       }
 
-      void syncTenantUpdateToSupabase(updated, current, patchKeys);
+      return syncTenantUpdateToSupabase(updated, current, patchKeys);
     },
     [tenants, syncTenantUpdateToSupabase]
   );
@@ -497,54 +549,80 @@ export function TenantProvider({
     [tenants, updateTenant]
   );
 
-  const addTenant = useCallback((newTenant: TenantConfig) => {
-    const normalized = normalizeTenantConfig(newTenant);
-    setTenants((prev) => {
-      const filtered = prev.filter((t) => t.slug !== normalized.slug && t.id !== normalized.id);
-      return [...filtered, normalized];
-    });
+  const addTenant = useCallback(
+    async (newTenant: TenantConfig): Promise<TenantMutationResult> => {
+      const normalized = normalizeTenantConfig(newTenant);
+      const duplicate = tenants.some(
+        (t) => t.slug.toLowerCase() === normalized.slug.toLowerCase()
+      );
+      if (duplicate) {
+        const message = `A restaurant with slug "/m/${normalized.slug}" already exists.`;
+        triggerToast('Duplicate Slug', message, 'error');
+        return { ok: false, error: message };
+      }
 
-    if (supabase) {
-      void (async () => {
-        try {
-          const enrichedFlags = {
-            ...normalized.featureFlags,
-            menu_theme: normalized.menuTheme,
-            enable_table_qr: normalized.enableTableQr,
-            enable_pos_kds: normalized.enablePosKds,
-          };
-          const { data, error: insErr } = await supabase
-            .from('restaurants')
-            .insert({
-              name: normalized.name,
-              slug: normalized.slug,
-              logo_url: normalized.logoUrl || null,
-              primary_color: normalized.primary,
-              accent_color: normalized.accent,
-              currency: normalized.currency,
-              tax_rate: normalized.taxRate,
-              service_charge_rate: normalized.serviceChargeRate,
-              whatsapp_number: normalized.whatsapp,
-              feature_flags: enrichedFlags,
-              is_active: normalized.isActive,
-            })
-            .select('*')
-            .single();
+      if (!supabase) {
+        const message = 'Database connection is not configured.';
+        triggerToast('Create Failed', message, 'error');
+        return { ok: false, error: message };
+      }
 
-          if (!insErr && data) {
-            const dbTenant = mapDbRestaurantToTenant(data as DbRestaurant);
-            setTenants((prev) =>
-              prev.map((t) =>
-                t.slug === normalized.slug ? { ...normalized, id: dbTenant.id } : t
-              )
-            );
-          }
-        } catch {
-          // handled in Priority 6
+      const prevSnapshot = tenants;
+      setTenants((prev) => [...prev, normalized]);
+
+      try {
+        const enrichedFlags = {
+          ...normalized.featureFlags,
+          menu_theme: normalized.menuTheme,
+          enable_table_qr: normalized.enableTableQr,
+          enable_pos_kds: normalized.enablePosKds,
+          city: normalized.city || '',
+          tagline: normalized.tagline || '',
+          waiters: normalized.waiters || [],
+          saved_customers: normalized.savedCustomers || [],
+        };
+        const { data, error: insErr } = await supabase
+          .from('restaurants')
+          .insert({
+            name: normalized.name,
+            slug: normalized.slug,
+            logo_url: normalized.logoUrl || null,
+            primary_color: normalized.primary,
+            accent_color: normalized.accent,
+            currency: normalized.currency,
+            tax_rate: normalized.taxRate,
+            service_charge_rate: normalized.serviceChargeRate,
+            whatsapp_number: normalized.whatsapp,
+            feature_flags: enrichedFlags,
+            is_active: normalized.isActive,
+          })
+          .select('*')
+          .single();
+
+        if (insErr || !data) {
+          setTenants(prevSnapshot);
+          const message =
+            insErr?.message ||
+            'Could not create restaurant. Check permissions or duplicate slug.';
+          triggerToast('Create Failed', message, 'error');
+          return { ok: false, error: message };
         }
-      })();
-    }
-  }, []);
+
+        const dbTenant = mapDbRestaurantToTenant(data as DbRestaurant);
+        setTenants((prev) =>
+          prev.map((t) => (t.id === normalized.id ? dbTenant : t))
+        );
+        return { ok: true, tenant: dbTenant };
+      } catch (err) {
+        setTenants(prevSnapshot);
+        const message =
+          err instanceof Error ? err.message : 'Unable to create restaurant in Supabase.';
+        triggerToast('Create Failed', message, 'error');
+        return { ok: false, error: message };
+      }
+    },
+    [tenants, triggerToast]
+  );
 
   const deleteTenant = useCallback(
     async (targetId: string) => {

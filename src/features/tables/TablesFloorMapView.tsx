@@ -41,16 +41,13 @@ const AREA_OPTIONS: Array<'All' | FloorArea> = ['All', 'Main Hall', 'Family', 'O
 const STATUS_OPTIONS: Array<'All' | TableState> = ['All', 'Available', 'Booked', 'Occupied'];
 
 const STATUS_BADGE: Record<TableState, string> = {
-  Available: 'bg-[#DCFCE7] text-[#15803D]',
-  Booked: 'bg-[#FEF3C7] text-[#D97706]',
-  Occupied: 'bg-[#FEE2E2] text-[#DC2626]',
+  Available: 'bg-[#E7F3EC] text-[#26845B]',
+  Booked: 'bg-[#FAF1E2] text-[#C48A32]',
+  Occupied: 'bg-[#F9EAEA] text-[#C45454]',
 };
 
 /**
- * Clean top-down illustrated SVG table + chairs matching seating capacity:
- * - 4 seats: square, soft slate/blue-gray (#CBD5E1 / #E2E8F0)
- * - 6 seats: medium rectangle, soft royal blue (#93C5FD / #DBEAFE)
- * - 8-10 seats: wide rectangle, soft amber (#FDE68A / #FEF3C7) or purple for VIP (#D8B4FE / #F3E8FF)
+ * Clean top-down illustrated SVG table + chairs in Jade Heritage hospitality palette.
  */
 function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) {
   const isLarge = seats >= 8;
@@ -58,14 +55,13 @@ function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) 
 
   const palette = isLarge
     ? area === 'VIP'
-      ? { table: '#F3E8FF', tableStroke: '#D8B4FE', chair: '#D8B4FE' }
-      : { table: '#FEF3C7', tableStroke: '#FDE68A', chair: '#FDE68A' }
+      ? { table: '#F5EFE4', tableStroke: '#B38A4A', chair: '#D6BE92' }
+      : { table: '#FAF1E2', tableStroke: '#DEC08F', chair: '#DEC08F' }
     : isMedium
-    ? { table: '#DBEAFE', tableStroke: '#93C5FD', chair: '#93C5FD' }
-    : { table: '#E2E8F0', tableStroke: '#CBD5E1', chair: '#CBD5E1' };
+    ? { table: '#E6F1EB', tableStroke: '#9EC5B2', chair: '#9EC5B2' }
+    : { table: '#EDF1EA', tableStroke: '#C5D1C8', chair: '#C5D1C8' };
 
   if (isLarge) {
-    // Wide rectangle with 8-10 chairs (4 top, 4 bottom, 1 left, 1 right for 10)
     const sideChairs = seats >= 10;
     return (
       <svg
@@ -76,24 +72,20 @@ function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) 
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        {/* Top chairs */}
         <rect x="28" y="8" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="56" y="8" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="84" y="8" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="112" y="8" width="18" height="10" rx="4" fill={palette.chair} />
-        {/* Bottom chairs */}
         <rect x="28" y="70" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="56" y="70" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="84" y="70" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="112" y="70" width="18" height="10" rx="4" fill={palette.chair} />
-        {/* Side chairs for 10 seats */}
         {sideChairs && (
           <>
             <rect x="6" y="34" width="10" height="20" rx="4" fill={palette.chair} />
             <rect x="144" y="34" width="10" height="20" rx="4" fill={palette.chair} />
           </>
         )}
-        {/* Table top */}
         <rect
           x="20"
           y="22"
@@ -109,7 +101,6 @@ function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) 
   }
 
   if (isMedium) {
-    // Medium rectangle with 6 chairs (3 top, 3 bottom)
     return (
       <svg
         width="136"
@@ -119,15 +110,12 @@ function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) 
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        {/* Top chairs */}
         <rect x="26" y="8" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="59" y="8" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="92" y="8" width="18" height="10" rx="4" fill={palette.chair} />
-        {/* Bottom chairs */}
         <rect x="26" y="70" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="59" y="70" width="18" height="10" rx="4" fill={palette.chair} />
         <rect x="92" y="70" width="18" height="10" rx="4" fill={palette.chair} />
-        {/* Table top */}
         <rect
           x="18"
           y="22"
@@ -142,7 +130,6 @@ function TableIllustration({ seats, area }: { seats: number; area: FloorArea }) 
     );
   }
 
-  // Square table with 4 chairs
   return (
     <svg
       width="104"
@@ -201,7 +188,6 @@ export function TablesFloorMapView() {
   const [newTableSeats, setNewTableSeats] = useState(4);
   const [newTableArea, setNewTableArea] = useState<FloorArea>('Main Hall');
 
-  // Load tenant-scoped table metadata and reservations
   useEffect(() => {
     try {
       const rawMeta = window.localStorage.getItem(metaStorageKey);
@@ -237,7 +223,6 @@ export function TablesFloorMapView() {
     }
   };
 
-  // Merge DB/menu tables + any locally added custom tables
   const floorTables = useMemo<FloorTableRecord[]>(() => {
     const baseLabels = tables.filter(
       (t) => !t.toLowerCase().includes('takeaway') && !t.toLowerCase().includes('delivery')
@@ -359,11 +344,11 @@ export function TablesFloorMapView() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* 1. Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[22px] font-bold text-[#111827] dark:text-white tracking-[-0.01em]">
+    <div className="space-y-3">
+      {/* 1. Compact Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <h1 className="text-[18px] font-bold text-[#14231C] dark:text-[#F2F5F0] tracking-[-0.01em] leading-none">
             Tables
           </h1>
           <button
@@ -375,14 +360,13 @@ export function TablesFloorMapView() {
             }}
             title="Refresh tables"
             aria-label="Refresh tables"
-            className="w-9 h-9 rounded-full border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#0D6EFD] hover:border-[#BFDBFE] flex items-center justify-center transition shadow-card"
+            className="w-8 h-8 rounded-full border border-[#DCE5DE] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#64736B] hover:text-[#0F6B4E] hover:border-[#9EC4B3] flex items-center justify-center transition shadow-card"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Floor/Area filter pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {AREA_OPTIONS.map((area) => {
               const active = areaFilter === area;
@@ -391,10 +375,10 @@ export function TablesFloorMapView() {
                   key={area}
                   type="button"
                   onClick={() => setAreaFilter(area)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap transition ${
+                  className={`h-8 px-3 rounded-full text-xs font-semibold border whitespace-nowrap transition ${
                     active
-                      ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-card'
-                      : 'bg-white dark:bg-[#111A2E] text-[#6B7280] dark:text-[#94A3B8] border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#BFDBFE] hover:text-[#0D6EFD]'
+                      ? 'bg-[#0F6B4E] text-white border-[#0F6B4E] shadow-card'
+                      : 'bg-white dark:bg-[#14201B] text-[#64736B] dark:text-[#9AA89F] border-[#DCE5DE] dark:border-[#25372E] hover:border-[#9EC4B3] hover:text-[#0F6B4E]'
                   }`}
                 >
                   {area}
@@ -403,12 +387,11 @@ export function TablesFloorMapView() {
             })}
           </div>
 
-          {/* Status Filter */}
           <select
             aria-label="Filter by table status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'All' | TableState)}
-            className="h-9 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+            className="h-8 px-3 rounded-[9px] border border-[#DCE5DE] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-semibold text-[#14231C] dark:text-[#F2F5F0] focus:outline-none focus:ring-2 focus:ring-[#0F6B4E]/25"
           >
             {STATUS_OPTIONS.map((s) => (
               <option key={s} value={s}>
@@ -417,13 +400,12 @@ export function TablesFloorMapView() {
             ))}
           </select>
 
-          {/* + Add Table button */}
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition shadow-card"
+            className="h-8 px-3.5 rounded-[9px] bg-[#0F6B4E] hover:bg-[#0B523B] text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-card"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Add Table</span>
           </button>
         </div>
@@ -431,11 +413,11 @@ export function TablesFloorMapView() {
 
       {/* 2. 4-Column Illustrated Table Grid */}
       {filteredTables.length === 0 ? (
-        <div className="bg-white dark:bg-[#111A2E] rounded-xl border border-dashed border-[#E5E7EB] dark:border-[#1E293B] p-12 flex flex-col items-center justify-center text-center">
-          <p className="text-sm font-bold text-[#111827] dark:text-white">
+        <div className="bg-white dark:bg-[#14201B] rounded-[14px] border border-dashed border-[#D2DAD0] dark:border-[#25372E] p-12 flex flex-col items-center justify-center text-center shadow-card">
+          <p className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">
             No tables configured for {tenant?.name || 'Karobar Jadeed'}
           </p>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1 max-w-sm">
+          <p className="text-xs text-[#68736C] dark:text-[#9AA89F] mt-1 max-w-sm">
             {areaFilter !== 'All' || statusFilter !== 'All'
               ? 'No tables match your current filters.'
               : 'Click "+ Add Table" to add tables to your floor map.'}
@@ -443,7 +425,7 @@ export function TablesFloorMapView() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold transition"
           >
             <Plus className="w-3.5 h-3.5" />
             Add First Table
@@ -456,21 +438,21 @@ export function TablesFloorMapView() {
               key={tbl.label}
               type="button"
               onClick={() => setSelectedTable(tbl)}
-              className="bg-white dark:bg-[#111A2E] rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] p-5 flex flex-col items-center text-center hover:border-[#BFDBFE] hover:shadow-sm transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+              className="bg-white dark:bg-[#14201B] rounded-[14px] border border-[#E3E8DF] dark:border-[#25372E] p-5 flex flex-col items-center text-center hover:border-[#C5DDD1] shadow-card transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#176B52]/30"
             >
               <TableIllustration seats={tbl.seats} area={tbl.area} />
 
-              <p className="text-[15px] font-bold text-[#111827] dark:text-white mt-3">
+              <p className="text-[15px] font-bold text-[#202C26] dark:text-[#F2F5F0] mt-3">
                 {tbl.label}
               </p>
 
-              <p className="text-xs font-medium text-[#F59E0B] mt-1 inline-flex items-center gap-1 tabular-nums">
+              <p className="text-xs font-medium text-[#B38A4A] mt-1 inline-flex items-center gap-1 tabular-nums">
                 <Users className="w-3.5 h-3.5" />
                 {tbl.seats} seats
               </p>
 
               <span
-                className={`mt-2.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
+                className={`mt-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                   STATUS_BADGE[tbl.status]
                 }`}
               >
@@ -478,12 +460,12 @@ export function TablesFloorMapView() {
               </span>
 
               {tbl.status !== 'Available' && tbl.guestName && (
-                <div className="border-t border-[#F3F4F6] dark:border-[#1E293B] w-full mt-3 pt-2.5">
-                  <p className="text-xs font-bold text-[#111827] dark:text-white truncate">
+                <div className="border-t border-[#E3E8DF] dark:border-[#25372E] w-full mt-3 pt-2.5">
+                  <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                     {tbl.guestName}
                   </p>
                   {tbl.metaText && (
-                    <p className="text-[11px] text-[#D97706] mt-0.5 truncate tabular-nums">
+                    <p className="text-[11px] text-[#C48A32] mt-0.5 truncate tabular-nums">
                       {tbl.metaText}
                     </p>
                   )}
@@ -495,14 +477,14 @@ export function TablesFloorMapView() {
       )}
 
       {/* 3. Upcoming Reservations Collapsible Card */}
-      <section className="bg-white dark:bg-[#111A2E] rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] p-4 shadow-card">
+      <section className="bg-white dark:bg-[#14201B] rounded-[14px] border border-[#E3E8DF] dark:border-[#25372E] p-4 shadow-card">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-[#D97706]" />
-            <h2 className="text-sm font-bold text-[#111827] dark:text-white">
+            <CalendarClock className="w-4 h-4 text-[#C48A32]" />
+            <h2 className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">
               Upcoming Reservations
             </h2>
-            <span className="text-xs font-semibold text-[#6B7280] tabular-nums">
+            <span className="text-xs font-semibold text-[#68736C] tabular-nums">
               ({upcomingReservations.length})
             </span>
           </div>
@@ -510,20 +492,20 @@ export function TablesFloorMapView() {
           <button
             type="button"
             onClick={() => setShowUpcoming((v) => !v)}
-            className="border border-[#FDE68A] bg-[#FFFBEB] text-[#D97706] px-3 py-1 rounded-lg text-xs font-medium hover:bg-[#FEF3C7] transition"
+            className="border border-[#EAD3AC] bg-[#FAF1E2] text-[#C48A32] px-3 py-1 rounded-[8px] text-xs font-semibold hover:bg-[#F3E5C8] transition"
           >
             {showUpcoming ? 'Hide' : 'Show'}
           </button>
         </div>
 
         {showUpcoming && (
-          <div className="mt-3 pt-3 border-t border-[#F3F4F6] dark:border-[#1E293B]">
+          <div className="mt-3 pt-3 border-t border-[#E3E8DF] dark:border-[#25372E]">
             {upcomingReservations.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68736C]">
                 <span>No upcoming booked reservations right now.</span>
                 <Link
                   href="/reservations"
-                  className="font-semibold text-[#0D6EFD] hover:text-[#0A58CA] hover:underline"
+                  className="font-semibold text-[#176B52] hover:text-[#125640] hover:underline"
                 >
                   Open Reservations →
                 </Link>
@@ -534,17 +516,17 @@ export function TablesFloorMapView() {
                   <Link
                     key={res.id}
                     href="/reservations"
-                    className="rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] p-3 hover:border-[#BFDBFE] transition flex items-center justify-between gap-2"
+                    className="rounded-[10px] border border-[#E3E8DF] dark:border-[#25372E] bg-[#F6F7F3] dark:bg-[#0D1512] p-3 hover:border-[#C5DDD1] transition flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#111827] dark:text-white truncate">
+                      <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                         {res.guestName}
                       </p>
-                      <p className="text-[11px] text-[#6B7280] truncate tabular-nums">
+                      <p className="text-[11px] text-[#68736C] truncate tabular-nums">
                         {res.date} · {res.time} · {res.table}
                       </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#D97706] text-[10px] font-semibold shrink-0 tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#FAF1E2] text-[#C48A32] text-[10px] font-semibold shrink-0 tabular-nums">
                       {res.guests} guests
                     </span>
                   </Link>
@@ -558,7 +540,7 @@ export function TablesFloorMapView() {
       {/* Table Action Modal */}
       {selectedTable && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-[#0B221B]/50 backdrop-blur-[3px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label={`Manage ${selectedTable.label}`}
@@ -566,14 +548,14 @@ export function TablesFloorMapView() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E5E7EB] dark:border-[#1E293B] shadow-2xl w-full max-w-sm overflow-hidden"
+            className="bg-white dark:bg-[#14201B] rounded-[20px] border border-[#DCE5DE] dark:border-[#25372E] shadow-[0_24px_60px_-15px_rgba(16,58,45,0.32)] w-full max-w-sm overflow-hidden my-auto"
           >
-            <div className="px-5 py-4 border-b border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-between">
+            <div className="px-5 py-4 bg-gradient-to-b from-[#F4F8F5] to-white dark:from-[#1A2922] dark:to-[#14201B] border-b border-[#E3EAE5] dark:border-[#25372E] flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-[#111827] dark:text-white">
+                <h2 className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">
                   {selectedTable.label}
                 </h2>
-                <p className="text-xs text-[#6B7280]">
+                <p className="text-xs text-[#68736C]">
                   {selectedTable.area} · {selectedTable.seats} seats · {selectedTable.status}
                 </p>
               </div>
@@ -581,7 +563,7 @@ export function TablesFloorMapView() {
                 type="button"
                 onClick={() => setSelectedTable(null)}
                 aria-label="Close modal"
-                className="w-8 h-8 rounded-lg border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+                className="w-8 h-8 rounded-[9px] border border-[#E3E8DF] flex items-center justify-center text-[#68736C] hover:text-[#202C26] hover:bg-[#EDF1EA] transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -591,7 +573,7 @@ export function TablesFloorMapView() {
               <button
                 type="button"
                 onClick={() => handleStartOrder(selectedTable)}
-                className="w-full h-10 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
+                className="w-full h-10 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
               >
                 <CreditCard className="w-4 h-4" />
                 Start Order in POS
@@ -600,7 +582,7 @@ export function TablesFloorMapView() {
               <Link
                 href="/reservations"
                 onClick={() => setSelectedTable(null)}
-                className="w-full h-10 rounded-lg border border-[#E5E7EB] bg-white text-[#111827] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-[#BFDBFE] hover:text-[#0D6EFD] transition"
+                className="w-full h-10 rounded-[10px] border border-[#D2DAD0] bg-white text-[#202C26] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:border-[#C5DDD1] hover:text-[#176B52] transition"
               >
                 <CalendarClock className="w-4 h-4" />
                 View Reservations
@@ -610,7 +592,7 @@ export function TablesFloorMapView() {
                 <button
                   type="button"
                   onClick={() => handleToggleTableStatus(selectedTable, 'Available')}
-                  className="h-9 rounded-lg border border-[#E5E7EB] bg-white text-[#15803D] text-xs font-semibold inline-flex items-center justify-center gap-1 hover:bg-[#DCFCE7]/50 transition"
+                  className="h-9 rounded-[10px] border border-[#C3E2CF] bg-[#E7F3EC] text-[#26845B] text-xs font-semibold inline-flex items-center justify-center gap-1 hover:opacity-90 transition"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Mark Available
@@ -618,7 +600,7 @@ export function TablesFloorMapView() {
                 <button
                   type="button"
                   onClick={() => handleToggleTableStatus(selectedTable, 'Booked')}
-                  className="h-9 rounded-lg border border-[#E5E7EB] bg-white text-[#D97706] text-xs font-semibold inline-flex items-center justify-center gap-1 hover:bg-[#FEF3C7]/60 transition"
+                  className="h-9 rounded-[10px] border border-[#EAD3AC] bg-[#FAF1E2] text-[#C48A32] text-xs font-semibold inline-flex items-center justify-center gap-1 hover:opacity-90 transition"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
                   Mark Booked
@@ -634,7 +616,7 @@ export function TablesFloorMapView() {
                     `Select destination table from POS floor view for ${selectedTable.label}.`
                   );
                 }}
-                className="w-full h-9 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] text-[#6B7280] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:text-[#111827] transition"
+                className="w-full h-9 rounded-[10px] border border-[#E3E8DF] bg-[#F6F7F3] text-[#68736C] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:text-[#202C26] transition"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
                 Transfer / Merge Table
@@ -647,7 +629,7 @@ export function TablesFloorMapView() {
       {/* Add Table Modal */}
       {addModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#103A2D]/45 backdrop-blur-[1px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Add Table"
@@ -656,15 +638,15 @@ export function TablesFloorMapView() {
           <form
             onSubmit={handleAddTable}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E5E7EB] dark:border-[#1E293B] shadow-2xl w-full max-w-sm overflow-hidden"
+            className="bg-white dark:bg-[#14201B] rounded-[16px] border border-[#E3E8DF] dark:border-[#25372E] shadow-elevated w-full max-w-sm overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#111827] dark:text-white">Add Table</h2>
+            <div className="px-5 py-4 border-b border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">Add Table</h2>
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
                 aria-label="Close modal"
-                className="w-8 h-8 rounded-lg border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+                className="w-8 h-8 rounded-[9px] border border-[#E3E8DF] flex items-center justify-center text-[#68736C] hover:text-[#202C26] hover:bg-[#EDF1EA] transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -672,7 +654,7 @@ export function TablesFloorMapView() {
 
             <div className="p-5 space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                   Table Name *
                 </label>
                 <input
@@ -681,19 +663,19 @@ export function TablesFloorMapView() {
                   value={newTableLabel}
                   onChange={(e) => setNewTableLabel(e.target.value)}
                   placeholder="e.g. Table 9"
-                  className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                  className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] bg-white text-sm text-[#202C26] focus:outline-none focus:ring-2 focus:ring-[#176B52]/20 focus:border-[#176B52]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Seats
                   </label>
                   <select
                     value={newTableSeats}
                     onChange={(e) => setNewTableSeats(Number(e.target.value))}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+                    className="w-full h-10 px-2.5 rounded-[10px] border border-[#D2DAD0] bg-white text-sm text-[#202C26] focus:outline-none focus:border-[#176B52]"
                   >
                     <option value={4}>4 seats</option>
                     <option value={6}>6 seats</option>
@@ -703,13 +685,13 @@ export function TablesFloorMapView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Area
                   </label>
                   <select
                     value={newTableArea}
                     onChange={(e) => setNewTableArea(e.target.value as FloorArea)}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+                    className="w-full h-10 px-2.5 rounded-[10px] border border-[#D2DAD0] bg-white text-sm text-[#202C26] focus:outline-none focus:border-[#176B52]"
                   >
                     <option value="Main Hall">Main Hall</option>
                     <option value="Family">Family</option>
@@ -720,17 +702,17 @@ export function TablesFloorMapView() {
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-[#E3E8DF] bg-[#F6F7F3] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
-                className="h-9 px-4 rounded-lg border border-[#E5E7EB] bg-white text-xs font-semibold text-[#111827] hover:bg-[#F3F4F6] transition"
+                className="h-9 px-4 rounded-[10px] border border-[#D2DAD0] bg-white text-xs font-semibold text-[#202C26] hover:bg-[#EDF1EA] transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-9 px-5 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition shadow-card"
+                className="h-9 px-5 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold transition shadow-card"
               >
                 Save Table
               </button>

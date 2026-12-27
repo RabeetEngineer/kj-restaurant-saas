@@ -35,11 +35,15 @@ export async function generateMetadata({
         const rows = (await res.json()) as Array<{ name?: string; tagline?: string | null }>;
         const restaurant = rows?.[0];
         if (restaurant?.name) {
+          const cleanTagline = (restaurant.tagline || '').trim();
+          const hasCustomTagline =
+            cleanTagline.length > 0 &&
+            !/^smart digital dining & pos(\s+demo)?$/i.test(cleanTagline);
           return {
             title: `${restaurant.name} — Digital Menu`,
-            description: restaurant.tagline
-              ? `${restaurant.tagline} • Order from your table at ${restaurant.name}.`
-              : `Order from your table at ${restaurant.name}.`,
+            description: hasCustomTagline
+              ? `${cleanTagline} • Order online or from your table at ${restaurant.name}.`
+              : `Order online or from your table at ${restaurant.name}.`,
           };
         }
       }
@@ -57,8 +61,10 @@ export async function generateMetadata({
 export default function CustomerMenuPage({ params }: CustomerMenuPageProps) {
   noStore();
   return (
-    <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
-      <CustomerMenuView standalone tenantSlug={params.slug} />
-    </main>
+    <div className="min-h-screen bg-[#F1F3EE] text-[#0E1F18]">
+      <main className="flex-1 max-w-[1380px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4">
+        <CustomerMenuView standalone tenantSlug={params.slug} />
+      </main>
+    </div>
   );
 }

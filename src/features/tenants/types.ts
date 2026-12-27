@@ -10,6 +10,12 @@ export interface FeatureFlags {
   dual_language_urdu: boolean;
 }
 
+export interface SavedCustomer {
+  name: string;
+  phone?: string;
+  address?: string;
+}
+
 export interface TenantPromo {
   tag: string;
   title: string;
@@ -30,6 +36,7 @@ export interface TenantConfig {
   currency: CurrencyCode;
   taxRate: number;
   serviceChargeRate: number;
+  deliveryFee?: number;
   whatsapp: string;
   logoText: string;
   logoUrl?: string;
@@ -45,6 +52,10 @@ export interface TenantConfig {
   menu_theme?: MenuThemeId;
   enable_table_qr?: boolean;
   enable_pos_kds?: boolean;
+  /** Name-only service staff / waiters persisted in feature_flags JSONB. */
+  waiters?: string[];
+  /** Saved POS customers persisted in feature_flags JSONB (tenant-scoped). */
+  savedCustomers?: SavedCustomer[];
   featureFlags: FeatureFlags;
   isActive: boolean;
 }

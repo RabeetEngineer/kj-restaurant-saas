@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { supabase, isSupabaseConfigured, DbStaffUser } from '@/shared/lib/supabase';
@@ -33,41 +34,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [fullName, setFullName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  const inFlightProfileRef = useRef<{
+    userId: string;
+    promise: Promise<StaffRole | null>;
+  } | null>(null);
+  const resolvedProfileRef = useRef<{ userId: string; role: StaffRole } | null>(null);
 
-  const resolveStaffProfile = useCallback(async (userId: string, userEmail?: string | null) => {
-    if (!supabase) {
-      setStatus('unauthenticated');
-      return null;
-    }
+  const resolveStaffProfile = useCallback(
+    async (userId: string, userEmail?: string | null, options?: { force?: boolean }) => {
+      if (!supabase) {
+        setStatus('unauthenticated');
+        return null;
+      }
 
-    const { data, error } = await supabase
-      .from('staff_users')
-      .select('*')
-      .eq('auth_user_id', userId)
-      .eq('is_active', true)
-      .maybeSingle();
+      // Skip duplicate fetch when initial mount triggers both getSession() and onAuthStateChange
+      if (!options?.force && resolvedProfileRef.current?.userId === userId) {
+        setStatus('authenticated');
+        return resolvedProfileRef.current.role;
+      }
+      if (!options?.force && inFlightProfileRef.current?.userId === userId) {
+        return inFlightProfileRef.current.promise;
+      }
 
-    if (error || !data) {
-      setRole(null);
-      setRestaurantId(null);
-      setStaffUserId(null);
-      setAuthUserId(userId);
-      setFullName(null);
-      setEmail(userEmail ?? null);
-      setStatus('unauthenticated');
-      return null;
-    }
+      const client = supabase;
+      const promise = (async (): Promise<StaffRole | null> => {
+        const { data, error } = await client
+          .from('staff_users')
+          .select('id, auth_user_id, restaurant_id, full_name, email, role, is_active, created_at')
+          .eq('auth_user_id', userId)
+          .eq('is_active', true)
+          .maybeSingle();
 
-    const row = data as DbStaffUser;
-    setRole(row.role);
-    setRestaurantId(row.restaurant_id);
-    setStaffUserId(row.id);
-    setAuthUserId(userId);
-    setFullName(row.full_name);
-    setEmail(row.email ?? userEmail ?? null);
-    setStatus('authenticated');
-    return row.role;
-  }, []);
+        if (error || !data) {
+          resolvedProfileRef.current = null;
+          setRole(null);
+          setRestaurantId(null);
+          setStaffUserId(null);
+          setAuthUserId(userId);
+          setFullName(null);
+          setEmail(userEmail ?? null);
+          setStatus('unauthenticated');
+          return null;
+        }
+
+        const row = data as DbStaffUser;
+        resolvedProfileRef.current = { userId, role: row.role };
+        setRole(row.role);
+        setRestaurantId(row.restaurant_id);
+        setStaffUserId(row.id);
+        setAuthUserId(userId);
+        setFullName(row.full_name);
+        setEmail(row.email ?? userEmail ?? null);
+        setStatus('authenticated');
+        return row.role;
+      })().finally(() => {
+        if (inFlightProfileRef.current?.userId === userId) {
+          inFlightProfileRef.current = null;
+        }
+      });
+
+      inFlightProfileRef.current = { userId, promise };
+      return promise;
+    },
+    []
+  );
 
   const refreshSession = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
@@ -99,8 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session?.user) {
+        resolvedProfileRef.current = null;
+        inFlightProfileRef.current = null;
         setRole(null);
         setRestaurantId(null);
         setStaffUserId(null);
@@ -108,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setFullName(null);
         setEmail(null);
         setStatus('unauthenticated');
-      } else {
+      } else if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
         void resolveStaffProfile(session.user.id, session.user.email);
       }
     });
@@ -132,7 +164,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: error?.message || 'Invalid email or password.' };
       }
 
-      const resolvedRole = await resolveStaffProfile(data.user.id, data.user.email);
+      const resolvedRole = await resolveStaffProfile(data.user.id, data.user.email, {
+        force: true,
+      });
       if (!resolvedRole) {
         await supabase.auth.signOut();
         return {
@@ -149,6 +183,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    resolvedProfileRef.current = null;
+    inFlightProfileRef.current = null;
     setRole(null);
     setRestaurantId(null);
     setStaffUserId(null);

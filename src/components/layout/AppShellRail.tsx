@@ -91,7 +91,7 @@ export function AppShellRail({
   const resolvedName = tenantName !== undefined ? tenantName : tenant?.name;
 
   const visibleItems = NAV_ITEMS.filter((item) => {
-    if (!role) return item.id !== 'agency';
+    if (!role) return false;
     return item.allowedRoles.includes(role);
   });
 
@@ -108,7 +108,7 @@ export function AppShellRail({
   return (
     <aside
       aria-label="Primary workspace navigation"
-      className={`shrink-0 bg-[#111827] text-white border-e border-[#1E293B] flex flex-col justify-between ${
+      className={`shrink-0 bg-[#0E2F24] text-white border-e border-[#1A4234] flex flex-col justify-between ${
         expanded ? 'w-56' : 'w-[72px]'
       } min-h-screen select-none ${className}`}
     >
@@ -136,14 +136,15 @@ export function AppShellRail({
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={true}
                 aria-current={active ? 'page' : undefined}
                 title={item.label}
                 className={`group relative flex items-center ${
                   expanded ? 'gap-3 px-3 py-2.5 justify-start' : 'flex-col gap-1 py-2.5 px-1 justify-center'
-                } rounded-xl text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/60 ${
+                } rounded-[10px] text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#A7D7C5]/40 ${
                   active
-                    ? 'bg-[#0D6EFD] text-white shadow-sm'
-                    : 'text-[#94A3B8] hover:text-white hover:bg-slate-800/80'
+                    ? 'bg-[#0F6B4E] text-white border border-[#248A6A] shadow-card'
+                    : 'text-[#B8CEC4] hover:text-white hover:bg-[#0F6B4E]/45 border border-transparent'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
@@ -158,7 +159,7 @@ export function AppShellRail({
 
       {showUtilities && (
         <div
-          className={`py-4 px-2 border-t border-[#1E293B] flex ${
+          className={`py-4 px-2 border-t border-[#1D4D3D] flex ${
             expanded ? 'flex-row items-center justify-between gap-2 px-3' : 'flex-col items-center gap-2'
           }`}
         >

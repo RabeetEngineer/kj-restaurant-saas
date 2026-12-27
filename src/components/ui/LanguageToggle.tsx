@@ -61,8 +61,8 @@ export function LanguageToggle({
     const next: KjLanguage = lang === 'en' ? 'ur' : 'en';
     const surfaceClass =
       tone === 'dark'
-        ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-100 border-slate-700'
-        : 'bg-white hover:bg-slate-50 text-slate-700 border-[#E2E8F0] dark:bg-[#111A2E] dark:hover:bg-slate-800 dark:text-slate-100 dark:border-[#1E293B]';
+        ? 'bg-[#176B52]/30 hover:bg-[#176B52]/50 text-[#F2F5F0] border-[#2B7A62]'
+        : 'bg-white hover:bg-[#EDF1EA] text-[#202C26] border-[#E3E8DF] dark:bg-[#14201B] dark:hover:bg-[#1B2A23] dark:text-[#F2F5F0] dark:border-[#25372E]';
 
     return (
       <button
@@ -70,9 +70,9 @@ export function LanguageToggle({
         onClick={() => selectLang(next)}
         aria-label={`Switch language to ${next === 'ur' ? 'Urdu' : 'English'}`}
         title={next === 'ur' ? 'اردو (RTL)' : 'English (LTR)'}
-        className={`inline-flex items-center justify-center w-10 min-h-[38px] rounded-xl border text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/50 ${surfaceClass} ${className}`}
+        className={`inline-flex items-center justify-center w-10 min-h-[38px] rounded-[10px] border text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#176B52]/40 ${surfaceClass} ${className}`}
       >
-        <span className={lang === 'ur' ? 'font-urdu text-xs leading-none' : ''}>
+        <span className={lang === 'ur' ? 'font-urdu text-[15px] font-normal leading-none overflow-visible' : ''}>
           {lang === 'en' ? 'EN' : 'اردو'}
         </span>
       </button>
@@ -81,11 +81,13 @@ export function LanguageToggle({
 
   const shellClass =
     tone === 'dark'
-      ? 'bg-slate-800/90 border-slate-700'
-      : 'bg-slate-100 border-[#E2E8F0] dark:bg-[#111A2E] dark:border-[#1E293B]';
+      ? 'bg-[#0D2E23] border-[#2B7A62]'
+      : 'bg-[#EDF1EA] border-[#E3E8DF] dark:bg-[#14201B] dark:border-[#25372E]';
 
   const inactiveText =
-    tone === 'dark' ? 'text-[#94A3B8] hover:text-white' : 'text-[#64748B] hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-white';
+    tone === 'dark'
+      ? 'text-[#B8CEC4] hover:text-white'
+      : 'text-[#68736C] hover:text-[#202C26] dark:text-[#9AA89F] dark:hover:text-[#F2F5F0]';
 
   return (
     <div
@@ -98,7 +100,7 @@ export function LanguageToggle({
         onClick={() => selectLang('en')}
         aria-pressed={lang === 'en'}
         className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition min-h-[30px] ${
-          lang === 'en' ? 'bg-[#0D6EFD] text-white shadow-sm' : inactiveText
+          lang === 'en' ? 'bg-[#176B52] text-white shadow-card' : inactiveText
         }`}
       >
         EN
@@ -107,8 +109,8 @@ export function LanguageToggle({
         type="button"
         onClick={() => selectLang('ur')}
         aria-pressed={lang === 'ur'}
-        className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition min-h-[30px] font-urdu leading-none flex items-center ${
-          lang === 'ur' ? 'bg-[#0D6EFD] text-white shadow-sm' : inactiveText
+        className={`px-2.5 py-1 rounded-full text-[15px] font-normal transition min-h-[30px] font-urdu leading-none flex items-center overflow-visible ${
+          lang === 'ur' ? 'bg-[#176B52] text-white shadow-card' : inactiveText
         }`}
       >
         اردو

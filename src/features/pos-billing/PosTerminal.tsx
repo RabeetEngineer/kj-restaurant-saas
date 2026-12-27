@@ -11,26 +11,44 @@ import {
   buildOrderLine,
   mergeOrderLine,
   nextOrderId,
+  nextOrderCodeFromList,
+  extractOrderCodeNumber,
+  incrementOrderCode,
+  extractOrderWaiter,
+  withOrderWaiter,
   type AddToCartOptions,
   type Order,
   type OrderItem,
 } from '@/features/orders';
 import { supabase } from '@/shared/lib/supabase';
 import { ErrorState, SkeletonState } from '@/shared/components/ui/states';
-import type { PaymentMethod, PosOrderType, PosViewTab, SettledReceiptOrder } from './types';
+import type {
+  HeldOrder,
+  PaymentCollectionResult,
+  PaymentMethod,
+  PosCustomer,
+  PosOrderType,
+  PosViewTab,
+  SettledReceiptOrder,
+} from './types';
 import {
   buildWhatsAppUrl,
   calculatePosBillSummary,
   getWhatsAppBillText,
+  isLocalDraftOrder,
   normalizeWhatsAppNumber,
+  toDbOrderPaymentMethod,
 } from './utils';
 import {
   PosRecentOrdersStrip,
   PosCatalogGrid,
+  PosCategorySidebar,
   PosActiveBillPanel,
   PosTablesView,
   SplitBillModal,
   PosReceiptModal,
+  HeldOrdersModal,
+  CollectPaymentModal,
 } from './components';
 
 function isUuid(id?: string): id is string {
@@ -59,6 +77,7 @@ export function PosTerminal() {
     isLoading: ordersLoading,
     error: ordersError,
     refetch: refetchOrders,
+    collectOrderPayment,
     posSelectedTable,
     setPosSelectedTable,
   } = useOrders();
@@ -69,14 +88,114 @@ export function PosTerminal() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [orderType, setOrderType] = useState<PosOrderType>('Dine-In');
   const [guestPhone, setGuestPhone] = useState<string>('');
+  const [waiterName, setWaiterName] = useState<string>('Counter Staff');
+  const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
+  const [localSavedCustomers, setLocalSavedCustomers] = useState<PosCustomer[] | null>(null);
+  const [draftOrder, setDraftOrder] = useState<Order | null>(null);
+  const submittingOrderRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    setLocalSavedCustomers(null);
+    setDraftOrder(null);
+    setMinOrderFloor(1040);
+  }, [tenant.id]);
   const [receipt, setReceipt] = useState<SettledReceiptOrder | null>(null);
   const [splitOpen, setSplitOpen] = useState<boolean>(false);
+  const [collectTarget, setCollectTarget] = useState<{
+    order: Order;
+    total: number;
+    isCurrentBill: boolean;
+  } | null>(null);
+  const [collectingPayment, setCollectingPayment] = useState<boolean>(false);
   const [customizing, setCustomizing] = useState<MenuItem | null>(null);
   const [category, setCategory] = useState<string>('All');
   const [query, setQuery] = useState<string>('');
   const [isUrdu, setIsUrdu] = useState<boolean>(false);
+  const [isFreshCart, setIsFreshCart] = useState<boolean>(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [minOrderFloor, setMinOrderFloor] = useState<number>(1040);
+  const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
+  const [heldModalOpen, setHeldModalOpen] = useState<boolean>(false);
+  const [floorTableLabels, setFloorTableLabels] = useState<string[]>([]);
 
   const activeTab: PosViewTab = searchParams?.get('tab') === 'tables' ? 'tables' : 'terminal';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const key = `kj-tables-meta-${tenant.id || 'default'}`;
+    const readFloorTables = () => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) {
+          setFloorTableLabels([]);
+          return;
+        }
+        const parsed = JSON.parse(raw) as Array<{ label?: string }>;
+        setFloorTableLabels(
+          Array.isArray(parsed)
+            ? parsed
+                .map((m) => (typeof m?.label === 'string' ? m.label.trim() : ''))
+                .filter(Boolean)
+            : []
+        );
+      } catch {
+        setFloorTableLabels([]);
+      }
+    };
+    readFloorTables();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key) readFloorTables();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [tenant.id, activeTab]);
+
+  // Combine Supabase restaurant_tables with tables added in the Table Floor Map UI,
+  // excluding synthetic Takeaway / Delivery entries so only real dining tables appear.
+  const availableTables = useMemo(() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const raw of [...tables, ...floorTableLabels]) {
+      const label = raw.trim();
+      const lower = label.toLowerCase();
+      if (!label || lower.includes('takeaway') || lower.includes('delivery')) continue;
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        result.push(label);
+      }
+    }
+    return result;
+  }, [tables, floorTableLabels]);
+
+  const heldStorageKey = tenant.id ? `kj_held_orders_${tenant.id}` : '';
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !heldStorageKey) {
+      setHeldOrders([]);
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(heldStorageKey);
+      if (!raw) {
+        setHeldOrders([]);
+        return;
+      }
+      const parsed = JSON.parse(raw) as unknown;
+      setHeldOrders(Array.isArray(parsed) ? (parsed as HeldOrder[]) : []);
+    } catch {
+      setHeldOrders([]);
+    }
+  }, [heldStorageKey]);
+
+  const persistHeldOrders = (next: HeldOrder[]) => {
+    setHeldOrders(next);
+    if (typeof window === 'undefined' || !heldStorageKey) return;
+    try {
+      window.localStorage.setItem(heldStorageKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors gracefully
+    }
+  };
 
   const handleTabChange = (tab: PosViewTab) => {
     router.replace(tab === 'tables' ? '/pos?tab=tables' : '/pos', { scroll: false });
@@ -97,33 +216,39 @@ export function PosTerminal() {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (tables.length > 0 && !tables.includes(posSelectedTable)) {
-      setPosSelectedTable(tables[0]);
+  const tableOrders = useMemo(() => {
+    if (isFreshCart) return [];
+    const isActive = (o: Order) => o.status !== 'completed' && o.status !== 'cancelled';
+    if (posSelectedTable) {
+      return orders.filter((o) => o.table === posSelectedTable && isActive(o));
     }
-  }, [tables, posSelectedTable, setPosSelectedTable]);
-
-  const tableOrders = useMemo(
-    () => orders.filter((o) => o.table === posSelectedTable && o.status !== 'completed'),
-    [orders, posSelectedTable]
-  );
+    if (selectedOrderId) {
+      return orders.filter(
+        (o) => (o.id === selectedOrderId || o.dbId === selectedOrderId) && isActive(o)
+      );
+    }
+    return [];
+  }, [orders, posSelectedTable, selectedOrderId, isFreshCart]);
 
   const bill: Order | null = useMemo(() => {
-    if (tableOrders.length === 0) return null;
-    const primary = tableOrders[0];
-    const items = tableOrders.reduce<OrderItem[]>(
-      (acc, o) => o.items.reduce((a, line) => mergeOrderLine(a, { ...line }), acc),
-      []
-    );
-    return {
-      ...primary,
-      items,
-      notes: tableOrders
-        .map((o) => o.notes)
-        .filter(Boolean)
-        .join(' | '),
-    };
-  }, [tableOrders]);
+    if (isFreshCart) return null;
+    if (tableOrders.length > 0) {
+      const primary = tableOrders[0];
+      const items = tableOrders.reduce<OrderItem[]>(
+        (acc, o) => o.items.reduce((a, line) => mergeOrderLine(a, { ...line }), acc),
+        []
+      );
+      return {
+        ...primary,
+        items,
+        notes: tableOrders
+          .map((o) => o.notes)
+          .filter(Boolean)
+          .join(' | '),
+      };
+    }
+    return draftOrder;
+  }, [isFreshCart, tableOrders, draftOrder]);
 
   const itemQuantities = useMemo(() => {
     const map: Record<string, number> = {};
@@ -160,24 +285,246 @@ export function PosTerminal() {
     setDiscountPercent(0);
   }, [posSelectedTable]);
 
+  // Merge Supabase-persisted tenant customers with distinct non-generic customers from orders
+  const availableCustomers = useMemo<PosCustomer[]>(() => {
+    const map = new Map<string, PosCustomer>();
+    const skipNames = new Set([
+      '',
+      'pos counter guest',
+      'walk-in guest',
+      'walk in guest',
+      'online customer',
+    ]);
+    for (const c of localSavedCustomers ?? tenant.savedCustomers ?? []) {
+      const key = c.name.trim().toLowerCase();
+      if (!skipNames.has(key) && !map.has(key)) {
+        map.set(key, c);
+      }
+    }
+    for (const o of orders) {
+      const name = (o.customerName || '').trim();
+      const key = name.toLowerCase();
+      if (!skipNames.has(key) && !map.has(key)) {
+        map.set(key, {
+          name,
+          phone: o.customerPhone || undefined,
+          address: o.deliveryAddress || undefined,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [localSavedCustomers, tenant.savedCustomers, orders]);
+
+  // Sync selected customer and waiter when switching to a different active bill
+  const activeBillId = bill?.id || '';
+  useEffect(() => {
+    if (!bill) {
+      setSelectedCustomer(null);
+      setWaiterName('Counter Staff');
+      return;
+    }
+    const existingWaiter = extractOrderWaiter(bill.notes);
+    setWaiterName(existingWaiter || 'Counter Staff');
+
+    const name = (bill.customerName || '').trim();
+    const isGeneric =
+      !name ||
+      name.toLowerCase() === 'pos counter guest' ||
+      name.toLowerCase() === 'walk-in guest';
+    if (isGeneric) {
+      setSelectedCustomer(null);
+    } else {
+      setSelectedCustomer({
+        name,
+        phone: bill.customerPhone || undefined,
+        address: bill.deliveryAddress || undefined,
+      });
+      if (bill.customerPhone) setGuestPhone(bill.customerPhone);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeBillId]);
+
+  const handleWaiterChange = async (nextWaiter: string) => {
+    setWaiterName(nextWaiter);
+    if (tableOrders.length === 0) {
+      setDraftOrder((prev) =>
+        prev ? { ...prev, notes: withOrderWaiter(prev.notes, nextWaiter) } : prev
+      );
+      return;
+    }
+
+    const targetOrder = tableOrders[0];
+    const nextNotes = withOrderWaiter(targetOrder.notes, nextWaiter);
+    const prevOrders = orders;
+
+    setOrders((prev) =>
+      prev.map((o) => (o.id === targetOrder.id ? { ...o, notes: nextNotes } : o))
+    );
+
+    if (supabase && isUuid(tenant.id) && isUuid(targetOrder.dbId)) {
+      const { error: updErr } = await supabase
+        .from('orders')
+        .update({ notes: nextNotes, updated_at: new Date().toISOString() })
+        .eq('restaurant_id', tenant.id)
+        .eq('id', targetOrder.dbId);
+      if (updErr) {
+        setOrders(prevOrders);
+        triggerToast('Waiter Save Failed', updErr.message, 'error');
+      }
+    }
+  };
+
+  const handleSelectCustomer = async (
+    customer: PosCustomer,
+    options?: { isNewOrEdited?: boolean }
+  ) => {
+    const trimmedName = customer.name.trim();
+    if (!trimmedName) return;
+    const normalized: PosCustomer = {
+      name: trimmedName,
+      phone: customer.phone?.trim() || undefined,
+      address: customer.address?.trim() || undefined,
+    };
+
+    setSelectedCustomer(normalized);
+    if (normalized.phone) {
+      setGuestPhone(normalized.phone);
+    }
+
+    // Only persist to the restaurant's saved_customers list when adding a NEW or edited customer.
+    // Selecting an existing customer never triggers a DB write to public.restaurants.
+    if (options?.isNewOrEdited && isUuid(tenant.id)) {
+      const baseList = localSavedCustomers ?? tenant.savedCustomers ?? [];
+      const optimisticSaved = [
+        normalized,
+        ...baseList.filter(
+          (c) => c.name.trim().toLowerCase() !== trimmedName.toLowerCase()
+        ),
+      ].slice(0, 100);
+      setLocalSavedCustomers(optimisticSaved);
+
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (supabase) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            headers.Authorization = `Bearer ${session.access_token}`;
+          }
+        }
+
+        const res = await fetch('/api/pos/customers', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            restaurantId: tenant.id,
+            customer: normalized,
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          savedCustomers?: PosCustomer[];
+        };
+        if (!res.ok) {
+          setLocalSavedCustomers(baseList);
+          triggerToast(
+            'Customer Save Failed',
+            payload.error || 'Unable to save customer to directory.',
+            'error'
+          );
+          return;
+        }
+        if (Array.isArray(payload.savedCustomers)) {
+          setLocalSavedCustomers(payload.savedCustomers);
+        }
+      } catch (err) {
+        setLocalSavedCustomers(baseList);
+        triggerToast(
+          'Customer Save Failed',
+          err instanceof Error ? err.message : 'Network error saving customer.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    // If an order is already open for this table, update it in state & Supabase.
+    // Otherwise update the local unsubmitted draft order without touching Supabase.
+    if (tableOrders.length === 0 && draftOrder) {
+      setDraftOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              customerName: normalized.name,
+              customerPhone: normalized.phone,
+              deliveryAddress: normalized.address,
+            }
+          : prev
+      );
+    } else if (tableOrders.length > 0) {
+      const targetOrder = tableOrders[0];
+      const prevOrders = orders;
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === targetOrder.id
+            ? {
+                ...o,
+                customerName: normalized.name,
+                customerPhone: normalized.phone,
+                deliveryAddress: normalized.address,
+              }
+            : o
+        )
+      );
+
+      if (supabase && isUuid(tenant.id) && isUuid(targetOrder.dbId)) {
+        const { error: custErr } = await supabase
+          .from('orders')
+          .update({
+            customer_name: normalized.name,
+            customer_phone: normalized.phone || null,
+            delivery_address: normalized.address || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('restaurant_id', tenant.id)
+          .eq('id', targetOrder.dbId);
+
+        if (custErr) {
+          setOrders(prevOrders);
+          triggerToast('Customer Save Failed', custErr.message, 'error');
+          return;
+        }
+      }
+    }
+
+    triggerToast('Customer Selected', `${normalized.name} attached to order.`);
+  };
+
+  const handleClearCustomer = () => {
+    setSelectedCustomer(null);
+    setGuestPhone('');
+  };
+
   const handleOrderTypeChange = (nextType: PosOrderType) => {
     setOrderType(nextType);
-    if (nextType === 'Takeaway') {
-      const takeawayTbl = tables.find((t) => t.toLowerCase().includes('takeaway'));
-      if (takeawayTbl) setPosSelectedTable(takeawayTbl);
-    } else if (nextType === 'Delivery') {
-      const deliveryTbl = tables.find((t) => t.toLowerCase().includes('delivery'));
-      if (deliveryTbl) setPosSelectedTable(deliveryTbl);
+    // Keep table unassigned unless cashier explicitly selects one via the Table picker/tab.
+    let nextTable = posSelectedTable;
+    if (nextType === 'Takeaway' || nextType === 'Delivery') {
+      nextTable = '';
+      setPosSelectedTable('');
     } else if (
       posSelectedTable.toLowerCase().includes('takeaway') ||
       posSelectedTable.toLowerCase().includes('delivery')
     ) {
-      const firstDineIn = tables.find(
-        (t) =>
-          !t.toLowerCase().includes('takeaway') && !t.toLowerCase().includes('delivery')
-      );
-      if (firstDineIn) setPosSelectedTable(firstDineIn);
+      nextTable = '';
+      setPosSelectedTable('');
     }
+    setDraftOrder((prev) =>
+      prev ? { ...prev, orderType: nextType, table: nextTable } : prev
+    );
   };
 
   const hasOptions = (item: MenuItem) =>
@@ -197,7 +544,10 @@ export function PosTerminal() {
       setOrders((prev) =>
         prev.map((o) => (o.id === targetOrder.id ? { ...o, items: nextItems } : o))
       );
-      triggerToast(`Added to ${posSelectedTable}`, `${line.qty}x ${item.name} added to open bill.`);
+      triggerToast(
+        posSelectedTable ? `Added to ${posSelectedTable}` : 'Added to Order',
+        `${line.qty}x ${item.name} added to open bill.`
+      );
 
       if (supabase && isUuid(tenant.id) && isUuid(targetOrder.dbId)) {
         const { error: itemErr } = await supabase.from('order_items').insert({
@@ -217,138 +567,342 @@ export function PosTerminal() {
           triggerToast('POS Save Failed', itemErr.message, 'error');
         }
       }
+    } else if (draftOrder) {
+      // Editing an unsubmitted local draft — never emit a Supabase /kitchen row yet.
+      setIsFreshCart(false);
+      const nextItems = mergeOrderLine(draftOrder.items, lineWithNative);
+      setDraftOrder((prev) => (prev ? { ...prev, items: nextItems } : prev));
+      triggerToast(
+        posSelectedTable ? `Added to ${posSelectedTable}` : 'Added to Cart',
+        `${line.qty}x ${item.name} added to local cart.`
+      );
     } else {
-      const orderCode = nextOrderId(orders);
+      // Keep new POS carts strictly local until the cashier explicitly clicks
+      // "Place Order (Unpaid)" or "Collect & Place".
+      setIsFreshCart(false);
       const effectiveOrderType: Order['orderType'] =
         orderType === 'Takeaway' || posSelectedTable === 'Takeaway'
           ? 'Takeaway'
           : orderType === 'Delivery'
           ? 'Delivery'
           : 'Dine-In';
-      const newOrder: Order = {
-        id: orderCode,
+      const resolvedCustomerName = selectedCustomer?.name?.trim() || 'POS Counter Guest';
+      const resolvedCustomerPhone = selectedCustomer?.phone?.trim() || undefined;
+      const resolvedCustomerAddress = selectedCustomer?.address?.trim() || undefined;
+      const resolvedNotes = withOrderWaiter('Created from Counter POS', waiterName);
+      const tempOrderId = nextOrderId(orders, minOrderFloor);
+      const newDraft: Order = {
+        id: tempOrderId,
         table: posSelectedTable,
         orderType: effectiveOrderType,
-        customerName: 'POS Counter Guest',
+        customerName: resolvedCustomerName,
+        customerPhone: resolvedCustomerPhone,
+        deliveryAddress: resolvedCustomerAddress,
         status: 'pending',
         createdAtMinutesAgo: 0,
         createdAt: Date.now(),
-        notes: 'Created from Counter POS',
+        notes: resolvedNotes,
         items: [lineWithNative],
       };
-      setOrders((prev) => [newOrder, ...prev]);
-      triggerToast(`New POS Order ${orderCode}`, `Opened bill for ${posSelectedTable}.`);
 
-      if (supabase && isUuid(tenant.id)) {
-        const lineTotal = unitPrice * line.qty;
-        const { data: insertedOrder, error: orderErr } = await supabase
-          .from('orders')
-          .insert({
-            restaurant_id: tenant.id,
-            order_code: orderCode,
-            table_label: posSelectedTable,
-            order_type: newOrder.orderType,
-            customer_name: newOrder.customerName,
-            status: 'pending',
-            notes: newOrder.notes,
-            currency: tenant.currency,
-            source: 'pos',
-            subtotal_amount: lineTotal,
-            total_amount: lineTotal,
-          })
-          .select('id')
-          .single();
-
-        if (orderErr || !insertedOrder) {
-          setOrders(prevOrders);
-          triggerToast('POS Order Failed', orderErr?.message || 'Unable to save order.', 'error');
-          return;
-        }
-
-        const dbOrderId = (insertedOrder as { id: string }).id;
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderCode ? { ...o, dbId: dbOrderId } : o))
-        );
-
-        const { error: itemErr } = await supabase.from('order_items').insert({
-          order_id: dbOrderId,
-          restaurant_id: tenant.id,
-          menu_item_id: isUuid(item.id) ? item.id : null,
-          item_name: line.name,
-          selected_portion: line.selectedPortion || null,
-          selected_addons: (line.selectedAddons || []).map((label) => ({ label })),
-          quantity: line.qty,
-          unit_price: unitPrice,
-          currency: tenant.currency,
-          line_total: lineTotal,
-        });
-        if (itemErr) {
-          triggerToast('Order Item Error', itemErr.message, 'error');
-        }
-      }
+      setSelectedOrderId(null);
+      setDraftOrder(newDraft);
+      triggerToast(
+        `Draft Order ${tempOrderId}`,
+        posSelectedTable
+          ? `Added to ${posSelectedTable} — submit when ready for Kitchen.`
+          : `Added to ${effectiveOrderType} cart — submit when ready for Kitchen.`
+      );
     }
   };
 
-  const changeQty = async (lineKey: string, delta: number) => {
-    const prevOrders = orders;
-    const ids = new Set(tableOrders.map((o) => o.id));
-    let affectedOrder: Order | null = null;
-    let updatedLine: OrderItem | null = null;
-    let newQty = 0;
+  /**
+   * Persists a local draft order (and all of its items) into Supabase `orders`
+   * and `order_items` ONLY when the cashier explicitly submits or collects payment.
+   */
+  const persistDraftOrderToDb = async (
+    draft: Order
+  ): Promise<{ ok: true; order: Order } | { ok: false; error: string }> => {
+    const nowDate = new Date();
+    const resolvedCustomerName =
+      selectedCustomer?.name?.trim() || draft.customerName || 'POS Counter Guest';
+    const resolvedCustomerPhone =
+      selectedCustomer?.phone?.trim() || draft.customerPhone || undefined;
+    const resolvedCustomerAddress =
+      selectedCustomer?.address?.trim() || draft.deliveryAddress || undefined;
+    const updatedNotes = withOrderWaiter(draft.notes, waiterName);
+    const draftSummary = calculatePosBillSummary(
+      draft,
+      discountPercent,
+      applyTax,
+      tenant.taxRate,
+      getItemPrice,
+      applyService ? tenant.serviceChargeRate : 0
+    );
 
-    setOrders((prev) => {
-      let applied = false;
-      return prev
-        .map((o) => {
-          if (applied || !ids.has(o.id)) return o;
-          const idx = o.items.findIndex((i) => (i.lineKey ?? i.id) === lineKey);
-          if (idx < 0) return o;
-          applied = true;
-          affectedOrder = o;
-          updatedLine = o.items[idx];
-          newQty = o.items[idx].qty + delta;
-          return {
-            ...o,
-            items: o.items
-              .map((i, n) => (n === idx ? { ...i, qty: i.qty + delta } : i))
-              .filter((i) => i.qty > 0),
-          };
+    if (!supabase || !isUuid(tenant.id)) {
+      const persistedLocal: Order = {
+        ...draft,
+        customerName: resolvedCustomerName,
+        customerPhone: resolvedCustomerPhone,
+        deliveryAddress: resolvedCustomerAddress,
+        notes: updatedNotes,
+      };
+      const finalNum = extractOrderCodeNumber(persistedLocal.id);
+      if (finalNum > minOrderFloor) setMinOrderFloor(finalNum);
+      setOrders((prev) => [persistedLocal, ...prev]);
+      return { ok: true, order: persistedLocal };
+    }
+
+    // Fetch latest order_code values from DB right before inserting
+    // so concurrent cashiers and stale local state never collide.
+    let candidateCode = nextOrderId(orders, minOrderFloor);
+    const { data: latestCodes } = await supabase
+      .from('orders')
+      .select('order_code')
+      .eq('restaurant_id', tenant.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (Array.isArray(latestCodes) && latestCodes.length > 0) {
+      const dbCodes = latestCodes
+        .map((r) => (r as { order_code?: string | null }).order_code || '')
+        .filter(Boolean);
+      candidateCode = nextOrderCodeFromList(
+        [...dbCodes, ...orders.map((o) => o.id)],
+        minOrderFloor
+      );
+    }
+
+    const MAX_RETRIES = 3;
+    let finalOrderCode = candidateCode;
+    let dbOrderId: string | null = null;
+    let lastErrorMessage = 'Unable to save order.';
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+      const { data: insertedOrder, error: orderErr } = await supabase
+        .from('orders')
+        .insert({
+          restaurant_id: tenant.id,
+          order_code: finalOrderCode,
+          table_label: draft.table,
+          order_type: draft.orderType,
+          customer_name: resolvedCustomerName,
+          customer_phone: resolvedCustomerPhone || null,
+          delivery_address: resolvedCustomerAddress || null,
+          status: 'pending',
+          notes: updatedNotes,
+          currency: tenant.currency,
+          source: 'pos',
+          discount_percent: discountPercent,
+          discount_amount: draftSummary.discount,
+          subtotal_amount: draftSummary.subtotal,
+          service_charge_amount: draftSummary.serviceCharge,
+          tax_amount: draftSummary.tax,
+          tax_applied: applyTax,
+          service_applied: applyService,
+          total_amount: draftSummary.grandTotal,
         })
-        .filter((o) => !(ids.has(o.id) && o.items.length === 0));
+        .select('id')
+        .single();
+
+      if (!orderErr && insertedOrder) {
+        dbOrderId = (insertedOrder as { id: string }).id;
+        break;
+      }
+
+      lastErrorMessage = orderErr?.message || 'Unable to save order.';
+      const isUniqueCollision =
+        orderErr?.code === '23505' ||
+        lastErrorMessage.includes('orders_restaurant_order_code_unique');
+
+      if (isUniqueCollision && attempt < MAX_RETRIES) {
+        finalOrderCode = incrementOrderCode(finalOrderCode);
+        continue;
+      }
+
+      break;
+    }
+
+    if (!dbOrderId) {
+      triggerToast('POS Order Failed', lastErrorMessage, 'error');
+      return { ok: false, error: lastErrorMessage };
+    }
+
+    const itemRows = draft.items.map((line) => {
+      const unitPrice = getItemPrice(line);
+      return {
+        order_id: dbOrderId!,
+        restaurant_id: tenant.id,
+        menu_item_id: isUuid(line.id) ? line.id : null,
+        item_name: line.name,
+        selected_portion: line.selectedPortion || null,
+        selected_addons: (line.selectedAddons || []).map((label) => ({ label })),
+        quantity: line.qty,
+        unit_price: unitPrice,
+        currency: tenant.currency,
+        line_total: Math.round(unitPrice * line.qty),
+      };
     });
 
-    if (
-      supabase &&
-      isUuid(tenant.id) &&
-      affectedOrder &&
-      isUuid((affectedOrder as Order).dbId) &&
-      updatedLine
-    ) {
-      const targetOrderId = (affectedOrder as Order).dbId!;
-      const lineObj = updatedLine as OrderItem;
-      const unitPrice = getItemPrice(lineObj);
+    if (itemRows.length > 0) {
+      const { error: itemErr } = await supabase.from('order_items').insert(itemRows);
+      if (itemErr) {
+        triggerToast('Order Item Error', itemErr.message, 'error');
+      }
+    }
+
+    const finalNum = extractOrderCodeNumber(finalOrderCode);
+    if (finalNum > minOrderFloor) {
+      setMinOrderFloor(finalNum);
+    }
+
+    const persistedOrder: Order = {
+      ...draft,
+      id: finalOrderCode,
+      dbId: dbOrderId,
+      customerName: resolvedCustomerName,
+      customerPhone: resolvedCustomerPhone,
+      deliveryAddress: resolvedCustomerAddress,
+      notes: updatedNotes,
+      createdAt: nowDate.getTime(),
+      createdAtMinutesAgo: 0,
+    };
+
+    setOrders((prev) => [persistedOrder, ...prev]);
+    return { ok: true, order: persistedOrder };
+  };
+
+  const changeQty = async (lineKey: string, delta: number) => {
+    // Local unsubmitted draft: mutate purely in local state with zero DB calls.
+    if (tableOrders.length === 0 && draftOrder) {
+      const updatedLine = draftOrder.items.find((i) => (i.lineKey ?? i.id) === lineKey);
+      if (!updatedLine) return;
+      const newQty = updatedLine.qty + delta;
+      const remainingItems = draftOrder.items
+        .map((i) => ((i.lineKey ?? i.id) === lineKey ? { ...i, qty: newQty } : i))
+        .filter((i) => i.qty > 0);
+      if (remainingItems.length === 0) {
+        setDraftOrder(null);
+        setIsFreshCart(true);
+      } else {
+        setDraftOrder({ ...draftOrder, items: remainingItems });
+      }
+      return;
+    }
+
+    const prevOrders = orders;
+    const ids = new Set(tableOrders.map((o) => o.id));
+
+    // Resolve affected order & line synchronously (never inside setOrders updater — React 18 batches lazily!)
+    let affectedOrder: Order | null = null;
+    let updatedLine: OrderItem | null = null;
+    for (const o of orders) {
+      if (!ids.has(o.id)) continue;
+      const found = o.items.find((i) => (i.lineKey ?? i.id) === lineKey);
+      if (found) {
+        affectedOrder = o;
+        updatedLine = found;
+        break;
+      }
+    }
+
+    if (!affectedOrder || !updatedLine) return;
+
+    const newQty = updatedLine.qty + delta;
+    const remainingItems = affectedOrder.items
+      .map((i) =>
+        (i.lineKey ?? i.id) === lineKey ? { ...i, qty: newQty } : i
+      )
+      .filter((i) => i.qty > 0);
+    const updatedOrder: Order = { ...affectedOrder, items: remainingItems };
+
+    // Optimistic UI update
+    if (remainingItems.length === 0) {
+      setOrders((prev) => prev.filter((o) => o.id !== affectedOrder!.id));
+    } else {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === affectedOrder!.id ? updatedOrder : o))
+      );
+    }
+
+    // Persist to Supabase with exact recalculated totals
+    if (supabase && isUuid(tenant.id) && isUuid(affectedOrder.dbId)) {
+      const targetOrderId = affectedOrder.dbId;
+      const unitPrice = getItemPrice(updatedLine);
 
       if (newQty <= 0) {
-        const { error: delErr } = await supabase
+        let delQuery = supabase
           .from('order_items')
           .delete()
           .eq('order_id', targetOrderId)
           .eq('restaurant_id', tenant.id)
-          .eq('item_name', lineObj.name);
+          .eq('item_name', updatedLine.name);
+        if (updatedLine.selectedPortion) {
+          delQuery = delQuery.eq('selected_portion', updatedLine.selectedPortion);
+        }
+        const { error: delErr } = await delQuery;
         if (delErr) {
           setOrders(prevOrders);
-          triggerToast('Update Failed', delErr.message, 'error');
+          triggerToast('Remove Item Failed', delErr.message, 'error');
+          return;
         }
       } else {
-        const { error: updErr } = await supabase
+        let updQuery = supabase
           .from('order_items')
-          .update({ quantity: newQty, line_total: unitPrice * newQty })
+          .update({ quantity: newQty, line_total: Math.round(unitPrice * newQty) })
           .eq('order_id', targetOrderId)
           .eq('restaurant_id', tenant.id)
-          .eq('item_name', lineObj.name);
+          .eq('item_name', updatedLine.name);
+        if (updatedLine.selectedPortion) {
+          updQuery = updQuery.eq('selected_portion', updatedLine.selectedPortion);
+        }
+        const { error: updErr } = await updQuery;
         if (updErr) {
           setOrders(prevOrders);
           triggerToast('Update Failed', updErr.message, 'error');
+          return;
+        }
+      }
+
+      if (remainingItems.length === 0) {
+        // Last item removed: delete empty order row so F5 never reloads a ghost order
+        const { error: orderDelErr } = await supabase
+          .from('orders')
+          .delete()
+          .eq('restaurant_id', tenant.id)
+          .eq('id', targetOrderId);
+        if (orderDelErr) {
+          setOrders(prevOrders);
+          triggerToast('Cleanup Failed', orderDelErr.message, 'error');
+          return;
+        }
+        setIsFreshCart(true);
+        triggerToast('Empty Order Removed', `Order #${affectedOrder.id} was cleared.`);
+      } else {
+        // Recalculate & persist orders totals
+        const nextSummary = calculatePosBillSummary(
+          updatedOrder,
+          discountPercent,
+          applyTax,
+          tenant.taxRate,
+          getItemPrice,
+          applyService ? tenant.serviceChargeRate : 0
+        );
+        const { error: totErr } = await supabase
+          .from('orders')
+          .update({
+            subtotal_amount: nextSummary.subtotal,
+            discount_amount: nextSummary.discount,
+            service_charge_amount: nextSummary.serviceCharge,
+            tax_amount: nextSummary.tax,
+            total_amount: nextSummary.grandTotal,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('restaurant_id', tenant.id)
+          .eq('id', targetOrderId);
+        if (totErr) {
+          triggerToast('Totals Sync Warning', totErr.message, 'warning');
         }
       }
     }
@@ -365,108 +919,384 @@ export function PosTerminal() {
       )
     : '#';
 
+  /**
+   * Default fast action: Place / send order to kitchen with `status = 'pending'`
+   * and `payment_status = 'unpaid'` (Pay Later). Never jumps to 'completed'.
+   */
+  const handlePlaceOrderUnpaid = async () => {
+    if (!bill || bill.items.length === 0 || submittingOrderRef.current) return;
+    submittingOrderRef.current = true;
+    try {
+      const nowDate = new Date();
+      let placedOrder = bill;
+
+      if (tableOrders.length === 0 && draftOrder && isLocalDraftOrder(bill)) {
+        const res = await persistDraftOrderToDb(bill);
+        if (!res.ok) return;
+        placedOrder = res.order;
+      } else if (supabase && isUuid(tenant.id)) {
+        const dbOrderIds = tableOrders.map((o) => o.dbId).filter(isUuid);
+        const updatedNotes = withOrderWaiter(bill.notes, waiterName);
+        if (dbOrderIds.length > 0) {
+          const { error: updErr } = await supabase
+            .from('orders')
+            .update({
+              customer_name:
+                selectedCustomer?.name?.trim() || bill.customerName || 'POS Counter Guest',
+              customer_phone: selectedCustomer?.phone?.trim() || bill.customerPhone || null,
+              delivery_address: selectedCustomer?.address?.trim() || bill.deliveryAddress || null,
+              notes: updatedNotes,
+              discount_percent: discountPercent,
+              discount_amount: summary.discount,
+              subtotal_amount: summary.subtotal,
+              service_charge_amount: summary.serviceCharge,
+              tax_amount: summary.tax,
+              tax_applied: applyTax,
+              service_applied: applyService,
+              total_amount: summary.grandTotal,
+              updated_at: nowDate.toISOString(),
+            })
+            .eq('restaurant_id', tenant.id)
+            .in('id', dbOrderIds);
+
+          if (updErr) {
+            triggerToast('Save Order Failed', updErr.message, 'error');
+            return;
+          }
+        }
+        placedOrder = { ...bill, notes: updatedNotes };
+      }
+
+      const snapshot: SettledReceiptOrder = {
+        ...placedOrder,
+        ...summary,
+        paymentMethod,
+        paymentStatus: placedOrder.paymentStatus || 'unpaid',
+        settledAt: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        settledDate: nowDate.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        discountPercent,
+        taxApplied: applyTax,
+        serviceApplied: applyService,
+        isPreview: placedOrder.paymentStatus !== 'paid',
+      };
+
+      setReceipt(snapshot);
+      setDraftOrder(null);
+      setDiscountPercent(0);
+      setIsFreshCart(true);
+      setSelectedOrderId(null);
+      triggerToast(
+        `Order #${placedOrder.id} Placed (Unpaid)`,
+        'Sent to Kitchen queue as New Order. Collect payment anytime.'
+      );
+    } finally {
+      submittingOrderRef.current = false;
+    }
+  };
+
+  /**
+   * Collects payment (Pay Now or from Recent Orders) WITHOUT changing kitchen `status`.
+   * The ticket remains in the Kitchen queue until the chef marks it complete.
+   */
   const settle = async (
     overrideMethod?: PaymentMethod,
-    splitShares?: Array<{ label: string; amount: number; method: PaymentMethod }>
+    splitShares?: Array<{ label: string; amount: number; method: PaymentMethod }>,
+    paymentDetails?: PaymentCollectionResult,
+    targetOrder?: Order
   ) => {
-    if (!bill) return;
-    const prevOrders = orders;
-    const methodToUse = overrideMethod ?? paymentMethod;
+    const activeOrder = targetOrder ?? bill;
+    if (!activeOrder) return;
+    const isCurrentBill = !targetOrder || targetOrder.id === bill?.id;
+    const targetSummary = isCurrentBill
+      ? summary
+      : calculatePosBillSummary(
+          activeOrder,
+          0,
+          applyTax,
+          tenant.taxRate,
+          getItemPrice,
+          applyService ? tenant.serviceChargeRate : 0
+        );
+
+    const methodToUse = paymentDetails?.method ?? overrideMethod ?? paymentMethod;
+    const dbMethod = toDbOrderPaymentMethod(methodToUse);
+    const amountReceived =
+      paymentDetails?.amountReceived ??
+      (methodToUse === 'Cash' ? targetSummary.grandTotal : targetSummary.grandTotal);
+    const changeDue = paymentDetails?.changeDue ?? 0;
     const nowDate = new Date();
-    const snapshot: SettledReceiptOrder = {
-      ...bill,
-      ...summary,
-      paymentMethod: methodToUse,
-      settledAt: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      settledDate: nowDate.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-      discountPercent,
-      taxApplied: applyTax,
-      serviceApplied: applyService,
-    };
 
-    const ids = new Set(tableOrders.map((o) => o.id));
-    setOrders((prev) => prev.map((o) => (ids.has(o.id) ? { ...o, status: 'completed' } : o)));
-    setReceipt(snapshot);
-    setDiscountPercent(0);
-    setSplitOpen(false);
+    setCollectingPayment(true);
+    try {
+      let persistedOrder = activeOrder;
 
-    if (supabase && isUuid(tenant.id)) {
-      const dbOrderIds = tableOrders.map((o) => o.dbId).filter(isUuid);
-      if (dbOrderIds.length > 0) {
-        const primaryDbId = dbOrderIds[0];
-        const { error: updErr } = await supabase
-          .from('orders')
-          .update({
-            status: 'completed',
-            discount_percent: discountPercent,
-            discount_amount: summary.discount,
-            subtotal_amount: summary.subtotal,
-            service_charge_amount: summary.serviceCharge,
-            tax_amount: summary.tax,
-            tax_applied: applyTax,
-            service_applied: applyService,
-            total_amount: summary.grandTotal,
-            payment_method: splitShares ? 'Split' : methodToUse,
-            settled_at: nowDate.toISOString(),
-            settled_by: isUuid(staffUserId || '') ? staffUserId : null,
-            updated_at: nowDate.toISOString(),
-          })
-          .eq('restaurant_id', tenant.id)
-          .in('id', dbOrderIds);
+      // If collecting payment on a local unsubmitted draft, insert it into Supabase first
+      // so the Kitchen queue receives it only upon explicit "Collect & Place".
+      if (isCurrentBill && tableOrders.length === 0 && draftOrder && isLocalDraftOrder(activeOrder)) {
+        const res = await persistDraftOrderToDb(activeOrder);
+        if (!res.ok) return;
+        persistedOrder = res.order;
+        setDraftOrder(null);
+        setSelectedOrderId(persistedOrder.id);
+      } else if (isCurrentBill && supabase && isUuid(tenant.id)) {
+        // Save updated bill totals/customer info before marking paid (for active persisted POS bill)
+        const dbOrderIds = tableOrders.map((o) => o.dbId).filter(isUuid);
+        if (dbOrderIds.length > 0) {
+          const { error: metaErr } = await supabase
+            .from('orders')
+            .update({
+              customer_name:
+                selectedCustomer?.name?.trim() || activeOrder.customerName || 'POS Counter Guest',
+              customer_phone: selectedCustomer?.phone?.trim() || activeOrder.customerPhone || null,
+              delivery_address:
+                selectedCustomer?.address?.trim() || activeOrder.deliveryAddress || null,
+              notes: withOrderWaiter(activeOrder.notes, waiterName),
+              discount_percent: discountPercent,
+              discount_amount: targetSummary.discount,
+              subtotal_amount: targetSummary.subtotal,
+              service_charge_amount: targetSummary.serviceCharge,
+              tax_amount: targetSummary.tax,
+              tax_applied: applyTax,
+              service_applied: applyService,
+              total_amount: targetSummary.grandTotal,
+              updated_at: nowDate.toISOString(),
+            })
+            .eq('restaurant_id', tenant.id)
+            .in('id', dbOrderIds);
 
-        if (updErr) {
-          setOrders(prevOrders);
-          setReceipt(null);
-          triggerToast('Settlement Failed', updErr.message, 'error');
-          return;
-        }
-
-        const paymentRows =
-          splitShares && splitShares.length > 0
-            ? splitShares.map((s) => ({
-                restaurant_id: tenant.id,
-                order_id: primaryDbId,
-                payment_method: s.method,
-                amount: s.amount,
-                currency: tenant.currency,
-                split_label: s.label,
-                recorded_by: isUuid(staffUserId || '') ? staffUserId : null,
-              }))
-            : [
-                {
-                  restaurant_id: tenant.id,
-                  order_id: primaryDbId,
-                  payment_method: methodToUse,
-                  amount: summary.grandTotal,
-                  currency: tenant.currency,
-                  split_label: null as string | null,
-                  recorded_by: isUuid(staffUserId || '') ? staffUserId : null,
-                },
-              ];
-
-        const { error: payErr } = await supabase.from('order_payments').insert(paymentRows);
-        if (payErr) {
-          triggerToast('Payment Log Warning', payErr.message, 'warning');
+          if (metaErr) {
+            triggerToast('Order Update Failed', metaErr.message, 'error');
+            return;
+          }
         }
       }
-    }
 
-    triggerToast(
-      `Bill Settled (${formatMoney(snapshot.grandTotal)})`,
-      `${snapshot.table} is now Available.`
-    );
+      if (splitShares && splitShares.length > 0 && supabase && isUuid(tenant.id)) {
+        const primaryDbId = persistedOrder.dbId;
+        const payRes = await collectOrderPayment({
+          orderId: persistedOrder.id,
+          dbId: primaryDbId,
+          method: 'Split',
+          amount: targetSummary.grandTotal,
+          amountReceived: targetSummary.grandTotal,
+          changeDue: 0,
+          recordedBy: staffUserId,
+        });
+        if (!payRes.ok) return;
+
+        if (primaryDbId && isUuid(primaryDbId)) {
+          const splitRows = splitShares.map((s) => ({
+            restaurant_id: tenant.id,
+            order_id: primaryDbId,
+            payment_method: toDbOrderPaymentMethod(s.method),
+            amount: s.amount,
+            currency: tenant.currency,
+            split_label: s.label,
+            recorded_by: isUuid(staffUserId || '') ? staffUserId : null,
+          }));
+          const { error: splitErr } = await supabase.from('order_payments').insert(splitRows);
+          if (splitErr) {
+            triggerToast('Split Log Warning', splitErr.message, 'warning');
+          }
+        }
+      } else {
+        const payRes = await collectOrderPayment({
+          orderId: persistedOrder.id,
+          dbId: persistedOrder.dbId,
+          method: methodToUse || dbMethod,
+          amount: targetSummary.grandTotal,
+          amountReceived,
+          changeDue,
+          recordedBy: staffUserId,
+        });
+        if (!payRes.ok) return;
+      }
+
+      const snapshot: SettledReceiptOrder = {
+        ...persistedOrder,
+        ...targetSummary,
+        notes: isCurrentBill ? withOrderWaiter(persistedOrder.notes, waiterName) : persistedOrder.notes,
+        paymentMethod: methodToUse,
+        paymentStatus: 'paid',
+        amountReceived,
+        changeDue,
+        settledAt: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        settledDate: nowDate.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        discountPercent: isCurrentBill ? discountPercent : 0,
+        taxApplied: applyTax,
+        serviceApplied: applyService,
+        isPreview: false,
+      };
+
+      setReceipt(snapshot);
+      if (isCurrentBill) {
+        setDraftOrder(null);
+        setDiscountPercent(0);
+        setIsFreshCart(true);
+        setSelectedOrderId(null);
+      }
+      setSplitOpen(false);
+      setCollectTarget(null);
+
+      triggerToast(
+        `Payment Collected (${formatMoney(snapshot.grandTotal)})`,
+        `Order #${snapshot.id} marked Paid — stays active in Kitchen queue.`
+      );
+    } finally {
+      setCollectingPayment(false);
+    }
+  };
+
+  const buildHeldSnapshot = (): HeldOrder | null => {
+    if (!bill || bill.items.length === 0) return null;
+    const customerLabel =
+      selectedCustomer?.name?.trim() ||
+      (bill.customerName &&
+      !['pos counter guest', 'walk-in guest'].includes(bill.customerName.trim().toLowerCase())
+        ? bill.customerName.trim()
+        : '');
+    const tableLabel = bill.table || posSelectedTable || 'Counter';
+    const label = customerLabel ? `${customerLabel} (${tableLabel})` : tableLabel;
+    return {
+      id: `HOLD-${Date.now().toString(36).toUpperCase()}-${Math.random()
+        .toString(36)
+        .slice(2, 5)
+        .toUpperCase()}`,
+      orderId: bill.id,
+      label,
+      table: tableLabel,
+      orderType,
+      customerName: selectedCustomer?.name || bill.customerName || 'Walk-In Guest',
+      customerPhone: selectedCustomer?.phone || bill.customerPhone || guestPhone || undefined,
+      deliveryAddress: selectedCustomer?.address || bill.deliveryAddress || undefined,
+      waiter: waiterName || 'Counter Staff',
+      notes: withOrderWaiter(bill.notes, waiterName),
+      items: bill.items.map((item) => ({
+        ...item,
+        selectedAddons: item.selectedAddons ? [...item.selectedAddons] : undefined,
+      })),
+      discountPercent,
+      applyTax,
+      applyService,
+      paymentMethod,
+      subtotal: summary.subtotal,
+      total: summary.grandTotal,
+      heldAt: Date.now(),
+    };
+  };
+
+  const resetActiveCartState = () => {
+    setDraftOrder(null);
+    setIsFreshCart(true);
+    setSelectedOrderId(null);
+    setPosSelectedTable('');
+    setDiscountPercent(0);
+    setApplyTax(true);
+    setApplyService(true);
+    setGuestPhone('');
+    setWaiterName('Counter Staff');
+    setSelectedCustomer(null);
   };
 
   const handleHoldOrder = () => {
-    triggerToast(
-      'Hold Order — Phase 2',
-      'Parked orders queue will be wired in Phase 2 without affecting live DB.',
-      'warning'
+    const snapshot = buildHeldSnapshot();
+    if (!snapshot) {
+      triggerToast('Nothing to Hold', 'Add at least one item to hold an order.', 'warning');
+      return;
+    }
+
+    const nextHeld = [snapshot, ...heldOrders];
+    persistHeldOrders(nextHeld);
+    // Immediately advance the displayed next order code floor
+    const currentMax = Math.max(
+      extractOrderCodeNumber(snapshot.orderId),
+      extractOrderCodeNumber(nextOrderId(orders, minOrderFloor)) - 1
     );
+    if (currentMax > minOrderFloor) {
+      setMinOrderFloor(currentMax);
+    }
+    resetActiveCartState();
+    triggerToast('Order Held', 'Order held — ready for next customer.');
+  };
+
+  const handleResumeHeldOrder = (held: HeldOrder) => {
+    const remaining = heldOrders.filter((h) => h.id !== held.id);
+    const currentSnapshot = buildHeldSnapshot();
+    const nextHeld = currentSnapshot ? [currentSnapshot, ...remaining] : remaining;
+    persistHeldOrders(nextHeld);
+
+    // Always assign a fresh order_code when resuming — never reuse the stale held order_code.
+    const freshOrderCode = nextOrderId(orders, minOrderFloor);
+    const freshNum = extractOrderCodeNumber(freshOrderCode);
+    if (freshNum > minOrderFloor) {
+      setMinOrderFloor(freshNum);
+    }
+
+    const restoredTable = held.table && held.table !== 'Counter' ? held.table : '';
+    const restoredOrder: Order = {
+      id: freshOrderCode,
+      table: restoredTable,
+      orderType: held.orderType,
+      customerName: held.customerName || 'Walk-In Guest',
+      customerPhone: held.customerPhone,
+      deliveryAddress: held.deliveryAddress,
+      status: 'pending',
+      createdAtMinutesAgo: 0,
+      createdAt: Date.now(),
+      notes: held.notes || '',
+      items: held.items.map((item) => ({
+        ...item,
+        selectedAddons: item.selectedAddons ? [...item.selectedAddons] : undefined,
+      })),
+    };
+
+    // Restore into local draftOrder (not Supabase / Kitchen) until explicit submit.
+    setDraftOrder(restoredOrder);
+    setSelectedOrderId(null);
+    setPosSelectedTable(restoredOrder.table);
+    setOrderType(held.orderType);
+    setWaiterName(held.waiter || 'Counter Staff');
+    setDiscountPercent(held.discountPercent);
+    setApplyTax(held.applyTax);
+    setApplyService(held.applyService);
+    setPaymentMethod(held.paymentMethod);
+
+    const isGenericCustomer =
+      !held.customerName ||
+      ['pos counter guest', 'walk-in guest'].includes(held.customerName.trim().toLowerCase());
+    setSelectedCustomer(
+      isGenericCustomer
+        ? null
+        : {
+            name: held.customerName,
+            phone: held.customerPhone,
+            address: held.deliveryAddress,
+          }
+    );
+    setGuestPhone(held.customerPhone || '');
+    setIsFreshCart(false);
+    setHeldModalOpen(false);
+
+    triggerToast(
+      'Order Resumed',
+      currentSnapshot
+        ? `Resumed ${held.label} (previous cart auto-held).`
+        : `Resumed ${held.label} into active cart.`
+    );
+  };
+
+  const handleDeleteHeldOrder = (heldId: string) => {
+    const nextHeld = heldOrders.filter((h) => h.id !== heldId);
+    persistHeldOrders(nextHeld);
+    triggerToast('Held Order Removed', 'Parked order deleted from queue.', 'warning');
   };
 
   const handleTransferTable = (tbl: string) => {
@@ -531,7 +1361,9 @@ export function PosTerminal() {
   const floor = useMemo(
     () =>
       tables.map((tbl) => {
-        const open = orders.filter((o) => o.table === tbl && o.status !== 'completed');
+        const open = orders.filter(
+          (o) => o.table === tbl && o.status !== 'completed' && o.status !== 'cancelled'
+        );
         const total = open.reduce(
           (sum, o) => sum + o.items.reduce((s, i) => s + getItemPrice(i) * i.qty, 0),
           0
@@ -548,7 +1380,44 @@ export function PosTerminal() {
     [tables, orders, getItemPrice]
   );
 
-  const draftOrderNumber = useMemo(() => nextOrderId(orders), [orders]);
+  const handleStartFreshOrder = () => {
+    setDraftOrder(null);
+    setIsFreshCart(true);
+    setSelectedOrderId(null);
+    setPosSelectedTable('');
+    setDiscountPercent(0);
+    setApplyTax(true);
+    setApplyService(true);
+    setGuestPhone('');
+    setWaiterName('Counter Staff');
+    setSelectedCustomer(null);
+    triggerToast('New Blank Cart', 'Tap any dish to start a fresh order.');
+  };
+
+  const handleSelectTableSync = (tbl: string) => {
+    setIsFreshCart(false);
+    setSelectedOrderId(null);
+    setPosSelectedTable(tbl);
+    const nextOrderType: PosOrderType = tbl.toLowerCase().includes('takeaway')
+      ? 'Takeaway'
+      : tbl.toLowerCase().includes('delivery')
+      ? 'Delivery'
+      : tbl
+      ? 'Dine-In'
+      : orderType;
+    if (tbl) setOrderType(nextOrderType);
+
+    const hasActiveDbOrders = Boolean(
+      tbl && orders.some((o) => o.table === tbl && o.status !== 'completed' && o.status !== 'cancelled')
+    );
+    if (hasActiveDbOrders) {
+      setDraftOrder(null);
+    } else if (draftOrder) {
+      setDraftOrder((prev) =>
+        prev ? { ...prev, table: tbl, orderType: nextOrderType } : prev
+      );
+    }
+  };
 
   const handleChangeDishQty = (item: MenuItem, delta: number) => {
     if (!bill) {
@@ -565,25 +1434,60 @@ export function PosTerminal() {
 
   const handleCancelCurrentOrder = async () => {
     if (!bill) return;
-    const prevOrders = orders;
-    const ids = new Set(tableOrders.map((o) => o.id));
-    setOrders((prev) => prev.filter((o) => !ids.has(o.id)));
-    triggerToast('Order Cleared', `Draft order for ${posSelectedTable} cancelled.`, 'warning');
+    const targetOrder = bill;
+    const targetId = targetOrder.id;
+    const targetDbId = targetOrder.dbId;
 
-    if (supabase && isUuid(tenant.id)) {
-      const dbOrderIds = tableOrders.map((o) => o.dbId).filter(isUuid);
-      if (dbOrderIds.length > 0) {
-        const { error: delErr } = await supabase
-          .from('orders')
-          .delete()
-          .eq('restaurant_id', tenant.id)
-          .in('id', dbOrderIds);
-        if (delErr) {
-          setOrders(prevOrders);
-          triggerToast('Cancel Failed', delErr.message, 'error');
-        }
-      }
+    // Unsaved local draft order (not in DB yet): clear only this draft without touching other orders
+    if (tableOrders.length === 0 && draftOrder) {
+      setDraftOrder(null);
+      setIsFreshCart(true);
+      setDiscountPercent(0);
+      triggerToast('Order Cancelled', `Order #${targetId} cancelled.`, 'warning');
+      return;
     }
+
+    if (!supabase || !isUuid(tenant.id) || !isUuid(targetDbId)) {
+      setOrders((prev) => prev.filter((o) => o.id !== targetId));
+      setIsFreshCart(true);
+      setDiscountPercent(0);
+      triggerToast('Order Cancelled', `Order #${targetId} cancelled.`, 'warning');
+      return;
+    }
+
+    // Persisted DB order: audit-safe soft cancel (UPDATE status = 'cancelled') scoped by restaurant_id.
+    // Cashiers have UPDATE permission via orders_tenant_staff_update RLS policy (not DELETE).
+    const { data: updatedRows, error: cancelErr } = await supabase
+      .from('orders')
+      .update({
+        status: 'cancelled',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('restaurant_id', tenant.id)
+      .eq('id', targetDbId)
+      .select('id, status');
+
+    if (cancelErr || !updatedRows || updatedRows.length === 0) {
+      triggerToast(
+        'Cancel Failed',
+        cancelErr?.message || `Unable to cancel Order #${targetId}. Check permissions and try again.`,
+        'error'
+      );
+      return;
+    }
+
+    // Update only the single cancelled order so other orders on the same table stay visible in Recent Orders,
+    // and /orders history continues to display it as Cancelled without requiring a refresh.
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === targetId || o.dbId === targetDbId
+          ? { ...o, status: 'cancelled' }
+          : o
+      )
+    );
+    setIsFreshCart(true);
+    setDiscountPercent(0);
+    triggerToast('Order Cancelled', `Order #${targetId} cancelled.`, 'warning');
   };
 
   const handlePrintCurrentBill = () => {
@@ -592,7 +1496,10 @@ export function PosTerminal() {
     setReceipt({
       ...bill,
       ...summary,
-      paymentMethod,
+      paymentMethod: (bill.paymentMethod as PaymentMethod) || paymentMethod,
+      paymentStatus: bill.paymentStatus || 'unpaid',
+      amountReceived: bill.amountReceived,
+      changeDue: bill.changeDue,
       settledAt: nowDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       settledDate: nowDate.toLocaleDateString('en-GB', {
         day: '2-digit',
@@ -602,6 +1509,7 @@ export function PosTerminal() {
       discountPercent,
       taxApplied: applyTax,
       serviceApplied: applyService,
+      isPreview: bill.paymentStatus !== 'paid',
     });
   };
 
@@ -628,7 +1536,7 @@ export function PosTerminal() {
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-[calc(100vh-4rem)] bg-[#F8FAFC] dark:bg-[#0B1220]">
+    <div className="flex flex-col flex-1 min-h-[calc(100vh-4rem)] bg-[#F6F7F3] dark:bg-[#0D1512]">
       {activeTab === 'tables' ? (
         <div className="p-4 lg:p-5">
           <PosTablesView
@@ -656,12 +1564,40 @@ export function PosTerminal() {
         </div>
       ) : (
         <div className="flex flex-col lg:flex-row flex-1 min-h-[calc(100vh-4rem)]">
-          {/* Left Main Column */}
-          <div className="flex-1 min-w-0 p-4 lg:p-5 space-y-5 bg-[#F8FAFC] dark:bg-[#0B1220]">
+          {/* Column 1: Full-Height Vertical Categories Rail (starts right below navbar on lg+) */}
+          <PosCategorySidebar
+            allMenu={menu}
+            categories={categories}
+            categoryRecords={categoryRecords}
+            category={category}
+            onCategoryChange={setCategory}
+          />
+
+          {/* Column 2: Center Workspace (Recent Orders + Catalog Grid) */}
+          <div className="flex-1 min-w-0 p-3.5 lg:p-4 space-y-3.5 bg-[#F1F3EE] dark:bg-[#0D1512]">
             <PosRecentOrdersStrip
               orders={orders}
               onSelectOrder={(order) => {
-                if (order.table) setPosSelectedTable(order.table);
+                setDraftOrder(null);
+                setIsFreshCart(false);
+                setSelectedOrderId(order.id);
+                setPosSelectedTable(order.table || '');
+                setOrderType(order.orderType);
+              }}
+              onCollectPayment={(order) => {
+                const ordSummary = calculatePosBillSummary(
+                  order,
+                  0,
+                  applyTax,
+                  tenant.taxRate,
+                  getItemPrice,
+                  applyService ? tenant.serviceChargeRate : 0
+                );
+                setCollectTarget({
+                  order,
+                  total: ordSummary.grandTotal,
+                  isCurrentBill: order.id === bill?.id,
+                });
               }}
             />
 
@@ -685,6 +1621,7 @@ export function PosTerminal() {
                 hasOptions(item) ? setCustomizing(item) : void addToBill(item)
               }
               onChangeDishQty={handleChangeDishQty}
+              hideDesktopSidebar
               onRefresh={() => {
                 refetchMenu();
                 refetchOrders();
@@ -692,17 +1629,17 @@ export function PosTerminal() {
             />
           </div>
 
-          {/* Right Sticky Cart Panel */}
+          {/* Column 3: Right Sticky Cart Panel */}
           <PosActiveBillPanel
             tenant={tenant}
             orderType={orderType}
             onOrderTypeChange={handleOrderTypeChange}
-            tables={tables}
+            tables={availableTables}
             posSelectedTable={posSelectedTable}
-            onSelectTable={setPosSelectedTable}
+            onSelectTable={handleSelectTableSync}
             tableOrders={tableOrders}
             bill={bill}
-            draftOrderNumber={draftOrderNumber}
+            draftOrderNumber={nextOrderId(orders, minOrderFloor)}
             allMenu={menu}
             summary={summary}
             discountPercent={discountPercent}
@@ -715,17 +1652,39 @@ export function PosTerminal() {
             onPaymentMethodChange={setPaymentMethod}
             guestPhone={guestPhone}
             onGuestPhoneChange={setGuestPhone}
+            waiterName={waiterName}
+            onWaiterChange={(w) => void handleWaiterChange(w)}
+            waiters={tenant.waiters || []}
+            customerName={selectedCustomer?.name || ''}
+            customerPhone={selectedCustomer?.phone}
+            customerAddress={selectedCustomer?.address}
+            customers={availableCustomers}
+            onSelectCustomer={(customer, options) =>
+              void handleSelectCustomer(customer, options)
+            }
+            onClearCustomer={handleClearCustomer}
             whatsAppBillUrl={whatsAppBillUrl}
             enableSplitBill={featureFlags.enable_split_bill}
             onOpenSplitBill={() => setSplitOpen(true)}
             onHoldOrder={handleHoldOrder}
+            heldCount={heldOrders.length}
+            onOpenHeldOrders={() => setHeldModalOpen(true)}
+            onNewOrder={handleStartFreshOrder}
             onCancelOrder={() => void handleCancelCurrentOrder()}
             onVoidOrder={() => void handleCancelCurrentOrder()}
             onPrintBill={handlePrintCurrentBill}
             onOpenTransactions={() => router.push('/orders')}
             onChangeQty={(key, d) => void changeQty(key, d)}
             onRemoveLine={(key, qty) => void changeQty(key, -qty)}
-            onSettle={() => void settle()}
+            onSettle={() => void handlePlaceOrderUnpaid()}
+            onCollectPayment={() => {
+              if (!bill || summary.grandTotal <= 0) return;
+              setCollectTarget({
+                order: bill,
+                total: summary.grandTotal,
+                isCurrentBill: true,
+              });
+            }}
             getItemPrice={getItemPrice}
             formatMoney={formatMoney}
           />
@@ -737,7 +1696,7 @@ export function PosTerminal() {
           key={customizing.id}
           item={customizing}
           variant="pos"
-          confirmLabel={`Add to ${posSelectedTable}`}
+          confirmLabel={posSelectedTable ? `Add to ${posSelectedTable}` : 'Add to Order'}
           onConfirm={(item, options) => void addToBill(item, options)}
           onClose={() => setCustomizing(null)}
         />
@@ -758,6 +1717,37 @@ export function PosTerminal() {
           onConfirmSplitSettlement={(shares) => {
             const summaryMethod = shares[0]?.method ?? paymentMethod;
             void settle(summaryMethod, shares);
+          }}
+        />
+      )}
+
+      <HeldOrdersModal
+        open={heldModalOpen}
+        heldOrders={heldOrders}
+        formatMoney={formatMoney}
+        onResume={handleResumeHeldOrder}
+        onDelete={handleDeleteHeldOrder}
+        onClose={() => setHeldModalOpen(false)}
+      />
+
+      {collectTarget && (
+        <CollectPaymentModal
+          open={Boolean(collectTarget)}
+          orderCode={collectTarget.order.id}
+          customerName={collectTarget.order.customerName || 'Walk-In Guest'}
+          totalAmount={collectTarget.total}
+          currency={tenant.currency}
+          initialMethod={paymentMethod}
+          submitting={collectingPayment}
+          confirmLabel={
+            collectTarget.isCurrentBill ? 'Confirm & Mark Paid' : 'Confirm Payment'
+          }
+          formatMoney={formatMoney}
+          onClose={() => {
+            if (!collectingPayment) setCollectTarget(null);
+          }}
+          onConfirm={(res) => {
+            void settle(res.method, undefined, res, collectTarget.order);
           }}
         />
       )}

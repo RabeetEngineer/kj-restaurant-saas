@@ -6,7 +6,7 @@ import { ReservationsView } from '@/features/reservations/ReservationsView';
 
 export default function ReservationsPage() {
   return (
-    <RoleGate allowedRoles={['cashier', 'owner', 'super_admin']}>
+    <RoleGate allowedRoles={['owner', 'super_admin']}>
       <ReservationsView />
     </RoleGate>
   );

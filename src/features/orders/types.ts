@@ -1,4 +1,11 @@
-export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed';
+export type OrderStatus =
+  | 'pending'
+  | 'preparing'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'completed'
+  | 'cancelled';
+export type PaymentStatus = 'unpaid' | 'paid';
 
 export interface OrderItem {
   id: string;
@@ -13,6 +20,8 @@ export interface OrderItem {
   selectedPortion?: string;
   /** pricePKR / priceAED on a line are the UNIT price incl. portion + add-ons. */
   selectedAddons?: string[];
+  /** Optional customer special instruction / kitchen note for this item. */
+  note?: string;
 }
 
 export interface Order {
@@ -25,9 +34,24 @@ export interface Order {
   customerPhone?: string;
   deliveryAddress?: string;
   status: OrderStatus;
+  /** Independent payment lifecycle track ('unpaid' default → 'paid' after collection). */
+  paymentStatus?: PaymentStatus;
+  paymentMethod?: string;
+  amountReceived?: number;
+  changeDue?: number;
+  paidAt?: number;
+  /** Persisted monetary snapshot from public.orders (includes tax/service/discount). */
+  subtotalAmount?: number;
+  discountPercent?: number;
+  discountAmount?: number;
+  serviceChargeAmount?: number;
+  taxAmount?: number;
+  totalAmount?: number;
   createdAtMinutesAgo: number;
   /** Epoch ms creation time; used by the KDS for live elapsed timers. */
   createdAt?: number;
+  /** Epoch ms completion/settlement time when available (from settled_at or updated_at). */
+  completedAt?: number;
   notes: string;
   items: OrderItem[];
 }

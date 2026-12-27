@@ -45,9 +45,9 @@ interface ReservationFormState {
 }
 
 const STATUS_BADGE: Record<ReservationStatus, string> = {
-  Booked: 'bg-[#DCFCE7] text-[#15803D]',
-  Paid: 'bg-[#F3E8FF] text-[#7E22CE]',
-  Cancelled: 'bg-[#FEE2E2] text-[#DC2626]',
+  Booked: 'bg-[#E7F3EC] text-[#26845B]',
+  Paid: 'bg-[#E6F1EB] text-[#176B52]',
+  Cancelled: 'bg-[#F9EAEA] text-[#C45454]',
 };
 
 function formatDateBadge(dateStr: string): { monthDay: string; year: string } {
@@ -115,7 +115,6 @@ export function ReservationsView() {
 
   const pageSize = 6;
 
-  // Load tenant-scoped reservations from localStorage
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(storageKey);
@@ -231,7 +230,7 @@ export function ReservationsView() {
       {/* 1. Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-[22px] font-bold text-[#111827] dark:text-white tracking-[-0.01em]">
+          <h1 className="text-[22px] font-bold text-[#202C26] dark:text-[#F2F5F0] tracking-[-0.01em]">
             Reservations
           </h1>
           <button
@@ -239,16 +238,15 @@ export function ReservationsView() {
             onClick={handleRefresh}
             title="Refresh reservations"
             aria-label="Refresh reservations"
-            className="w-9 h-9 rounded-full border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#0D6EFD] hover:border-[#BFDBFE] flex items-center justify-center transition shadow-card"
+            className="w-9 h-9 rounded-full border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#68736C] hover:text-[#176B52] hover:border-[#C5DDD1] flex items-center justify-center transition shadow-card"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Search input */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#A1AAA2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
@@ -258,11 +256,10 @@ export function ReservationsView() {
               }}
               placeholder="Search reservations..."
               aria-label="Search reservations"
-              className="w-44 sm:w-52 h-9 pl-9 pr-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-sm text-[#111827] dark:text-white placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+              className="w-44 sm:w-52 h-9 pl-9 pr-3 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-sm text-[#202C26] dark:text-[#F2F5F0] placeholder:text-[#A1AAA2] focus:outline-none focus:ring-2 focus:ring-[#176B52]/25 focus:border-[#176B52]"
             />
           </div>
 
-          {/* Status Filter */}
           <select
             aria-label="Filter by reservation status"
             value={statusFilter}
@@ -270,7 +267,7 @@ export function ReservationsView() {
               setStatusFilter(e.target.value as 'All' | ReservationStatus);
               setPage(1);
             }}
-            className="h-9 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-sm font-medium text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+            className="h-9 px-3 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-sm font-medium text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:ring-2 focus:ring-[#176B52]/25"
           >
             <option value="All">All</option>
             <option value="Booked">Booked</option>
@@ -278,11 +275,10 @@ export function ReservationsView() {
             <option value="Cancelled">Cancelled</option>
           </select>
 
-          {/* + Add New CTA */}
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-sm font-medium transition shadow-card"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-sm font-semibold transition shadow-card"
           >
             <Plus className="w-4 h-4" />
             <span>Add New</span>
@@ -296,19 +292,19 @@ export function ReservationsView() {
           {[0, 1].map((n) => (
             <div
               key={n}
-              className="h-44 rounded-xl border border-[#E5E7EB] bg-white animate-pulse"
+              className="h-44 rounded-[14px] border border-[#E3E8DF] bg-white animate-pulse"
             />
           ))}
         </div>
       ) : paginated.length === 0 ? (
-        <div className="bg-white dark:bg-[#111A2E] rounded-xl border border-dashed border-[#E5E7EB] dark:border-[#1E293B] p-12 flex flex-col items-center justify-center text-center">
-          <div className="w-12 h-12 rounded-full bg-[#EFF6FF] text-[#0D6EFD] flex items-center justify-center mb-3">
+        <div className="bg-white dark:bg-[#14201B] rounded-[14px] border border-dashed border-[#D2DAD0] dark:border-[#25372E] p-12 flex flex-col items-center justify-center text-center shadow-card">
+          <div className="w-12 h-12 rounded-[12px] bg-[#E6F1EB] text-[#176B52] flex items-center justify-center mb-3">
             <Users className="w-6 h-6" />
           </div>
-          <h2 className="text-sm font-bold text-[#111827] dark:text-white">
+          <h2 className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">
             No reservations found for {tenant?.name || 'Karobar Jadeed'}
           </h2>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1 max-w-sm">
+          <p className="text-xs text-[#68736C] dark:text-[#9AA89F] mt-1 max-w-sm">
             {searchQuery || statusFilter !== 'All'
               ? 'Try adjusting your search or status filter.'
               : 'Click "+ Add New" to schedule a table booking.'}
@@ -316,7 +312,7 @@ export function ReservationsView() {
           <button
             type="button"
             onClick={openAddModal}
-            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold transition"
           >
             <Plus className="w-3.5 h-3.5" />
             Add First Reservation
@@ -329,22 +325,21 @@ export function ReservationsView() {
             return (
               <article
                 key={item.id}
-                className="bg-white dark:bg-[#111A2E] rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] p-4 flex flex-col gap-3 shadow-card"
+                className="bg-white dark:bg-[#14201B] rounded-[14px] border border-[#E3E8DF] dark:border-[#25372E] p-4 flex flex-col gap-3 shadow-card"
               >
-                {/* Card Header Row */}
                 <div className="flex items-start gap-3">
-                  <div className="bg-[#111827] text-white rounded-lg w-14 py-1.5 text-center shrink-0">
+                  <div className="bg-[#103A2D] text-white rounded-[10px] w-14 py-1.5 text-center shrink-0">
                     <p className="text-xs font-bold leading-tight">{badge.monthDay}</p>
-                    <p className="text-[11px] text-gray-300 leading-tight mt-0.5 tabular-nums">
+                    <p className="text-[11px] text-[#C7DBD1] leading-tight mt-0.5 tabular-nums">
                       {badge.year}
                     </p>
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[16px] font-bold text-[#111827] dark:text-white truncate">
+                    <h3 className="text-[16px] font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                       {item.guestName}
                     </h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#68736C] dark:text-[#9AA89F]">
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         <Clock className="w-3.5 h-3.5" />
                         {item.time}
@@ -361,18 +356,17 @@ export function ReservationsView() {
                   </div>
                 </div>
 
-                {/* Info Rows */}
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#6B7280] dark:text-[#94A3B8]">Created on</span>
-                    <span className="font-medium text-[#111827] dark:text-slate-100 tabular-nums">
+                    <span className="text-[#68736C] dark:text-[#9AA89F]">Created on</span>
+                    <span className="font-medium text-[#202C26] dark:text-[#F2F5F0] tabular-nums">
                       {formatCreatedAt(item.createdAt)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#6B7280] dark:text-[#94A3B8]">Status</span>
+                    <span className="text-[#68736C] dark:text-[#9AA89F]">Status</span>
                     <span
-                      className={`px-2.5 py-0.5 rounded-md text-xs font-medium ${
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         STATUS_BADGE[item.status]
                       }`}
                     >
@@ -381,14 +375,13 @@ export function ReservationsView() {
                   </div>
                 </div>
 
-                {/* Card Footer */}
-                <div className="pt-2 border-t border-[#F3F4F6] dark:border-[#1E293B] flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setNoteModalItem(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-medium text-[#111827] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#EDF1EA] dark:hover:bg-[#1B2A23] transition"
                   >
-                    <StickyNote className="w-3.5 h-3.5 text-[#6B7280]" />
+                    <StickyNote className="w-3.5 h-3.5 text-[#68736C]" />
                     View Note
                   </button>
 
@@ -398,7 +391,7 @@ export function ReservationsView() {
                       onClick={() => openEditModal(item)}
                       title="Edit reservation"
                       aria-label={`Edit reservation for ${item.guestName}`}
-                      className="w-8 h-8 rounded-full border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#0D6EFD] hover:border-[#BFDBFE] flex items-center justify-center transition"
+                      className="w-8 h-8 rounded-full border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#68736C] hover:text-[#176B52] hover:border-[#C5DDD1] flex items-center justify-center transition"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -407,7 +400,7 @@ export function ReservationsView() {
                       onClick={() => handleDelete(item)}
                       title="Delete reservation"
                       aria-label={`Delete reservation for ${item.guestName}`}
-                      className="w-8 h-8 rounded-full border border-[#FEE2E2] bg-white dark:bg-[#111A2E] text-[#EF4444] hover:bg-[#FEE2E2]/40 flex items-center justify-center transition"
+                      className="w-8 h-8 rounded-full border border-[#ECCACA] bg-white dark:bg-[#14201B] text-[#C45454] hover:bg-[#F9EAEA] flex items-center justify-center transition"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -419,14 +412,14 @@ export function ReservationsView() {
         </div>
       )}
 
-      {/* 4. Pagination Row */}
+      {/* Pagination Row */}
       {filtered.length > 0 && (
         <div className="flex items-center justify-center gap-1.5 pt-2">
           <button
             type="button"
             disabled={safePage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="inline-flex items-center gap-1 px-3 h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-medium text-[#111827] dark:text-slate-200 hover:border-[#BFDBFE] hover:text-[#0D6EFD] disabled:opacity-40 disabled:cursor-not-allowed transition"
+            className="inline-flex items-center gap-1 px-3 h-9 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:border-[#C5DDD1] hover:text-[#176B52] disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             Prev
@@ -439,10 +432,10 @@ export function ReservationsView() {
                 key={pNum}
                 type="button"
                 onClick={() => setPage(pNum)}
-                className={`w-9 h-9 rounded-lg text-xs font-semibold tabular-nums border transition ${
+                className={`w-9 h-9 rounded-[9px] text-xs font-semibold tabular-nums border transition ${
                   active
-                    ? 'bg-[#0D6EFD] text-white border-[#0D6EFD] shadow-card'
-                    : 'bg-white dark:bg-[#111A2E] text-[#111827] dark:text-slate-200 border-[#E5E7EB] dark:border-[#1E293B] hover:border-[#BFDBFE] hover:text-[#0D6EFD]'
+                    ? 'bg-[#176B52] text-white border-[#176B52] shadow-card'
+                    : 'bg-white dark:bg-[#14201B] text-[#202C26] dark:text-[#F2F5F0] border-[#E3E8DF] dark:border-[#25372E] hover:border-[#C5DDD1] hover:text-[#176B52]'
                 }`}
               >
                 {pNum}
@@ -454,7 +447,7 @@ export function ReservationsView() {
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="inline-flex items-center gap-1 px-3 h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-medium text-[#111827] dark:text-slate-200 hover:border-[#BFDBFE] hover:text-[#0D6EFD] disabled:opacity-40 disabled:cursor-not-allowed transition"
+            className="inline-flex items-center gap-1 px-3 h-9 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:border-[#C5DDD1] hover:text-[#176B52] disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
             Next
             <ChevronRight className="w-3.5 h-3.5" />
@@ -462,10 +455,10 @@ export function ReservationsView() {
         </div>
       )}
 
-      {/* 3. Add / Edit Reservation Modal */}
+      {/* Add / Edit Reservation Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-[#0B221B]/50 backdrop-blur-[3px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label={editingId ? 'Edit Reservation' : 'Add Reservation'}
@@ -474,17 +467,17 @@ export function ReservationsView() {
           <form
             onSubmit={handleSave}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E5E7EB] dark:border-[#1E293B] shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white dark:bg-[#14201B] rounded-[20px] border border-[#DCE5DE] dark:border-[#25372E] shadow-[0_24px_60px_-15px_rgba(16,58,45,0.32)] w-full max-w-lg max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden my-auto"
           >
-            <div className="px-5 py-4 border-b border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#111827] dark:text-white">
+            <div className="px-5 py-4 bg-gradient-to-b from-[#F4F8F5] to-white dark:from-[#1A2922] dark:to-[#14201B] border-b border-[#E3EAE5] dark:border-[#25372E] flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#202C26] dark:text-[#F2F5F0]">
                 {editingId ? 'Edit Reservation' : 'Add Reservation'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close modal"
-                className="w-8 h-8 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+                className="w-8 h-8 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-center text-[#68736C] hover:text-[#202C26] hover:bg-[#EDF1EA] transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -493,7 +486,7 @@ export function ReservationsView() {
             <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Guest Name *
                   </label>
                   <input
@@ -502,11 +495,11 @@ export function ReservationsView() {
                     value={form.guestName}
                     onChange={(e) => setForm((f) => ({ ...f, guestName: e.target.value }))}
                     placeholder="e.g. Ayesha Khan"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                    className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:ring-2 focus:ring-[#176B52]/20 focus:border-[#176B52]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Phone
                   </label>
                   <input
@@ -514,45 +507,45 @@ export function ReservationsView() {
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                     placeholder="03xx xxxxxxx"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                    className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:ring-2 focus:ring-[#176B52]/20 focus:border-[#176B52]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Date
                   </label>
                   <input
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                    className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] tabular-nums focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Time
                   </label>
                   <input
                     type="time"
                     value={form.time}
                     onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                    className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] tabular-nums focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Table
                   </label>
                   <select
                     value={form.table}
                     onChange={(e) => setForm((f) => ({ ...f, table: e.target.value }))}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+                    className="w-full h-10 px-2.5 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:border-[#176B52]"
                   >
                     {tableOptions.map((tbl) => (
                       <option key={tbl} value={tbl}>
@@ -562,7 +555,7 @@ export function ReservationsView() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Guests
                   </label>
                   <input
@@ -573,11 +566,11 @@ export function ReservationsView() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, guests: Math.max(1, Number(e.target.value) || 1) }))
                     }
-                    className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+                    className="w-full h-10 px-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] tabular-nums focus:outline-none focus:border-[#176B52]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                     Status
                   </label>
                   <select
@@ -585,7 +578,7 @@ export function ReservationsView() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, status: e.target.value as ReservationStatus }))
                     }
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30"
+                    className="w-full h-10 px-2.5 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:border-[#176B52]"
                   >
                     <option value="Booked">Booked</option>
                     <option value="Paid">Paid</option>
@@ -595,7 +588,7 @@ export function ReservationsView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-slate-200 mb-1">
+                <label className="block text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] mb-1">
                   Note
                 </label>
                 <textarea
@@ -603,22 +596,22 @@ export function ReservationsView() {
                   value={form.note}
                   onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                   placeholder="Special requests, seating preference, birthday cake..."
-                  className="w-full p-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] text-sm text-[#111827] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/30 focus:border-[#0D6EFD]"
+                  className="w-full p-3 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#0D1512] text-sm text-[#202C26] dark:text-[#F2F5F0] focus:outline-none focus:ring-2 focus:ring-[#176B52]/20 focus:border-[#176B52]"
                 />
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E5E7EB] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] flex items-center justify-end gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-[#E3E8DF] dark:border-[#25372E] bg-[#F6F7F3] dark:bg-[#0D1512] flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-9 px-4 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#111827] dark:text-slate-200 hover:bg-[#F3F4F6] transition"
+                className="h-9 px-4 rounded-[10px] border border-[#D2DAD0] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-semibold text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#EDF1EA] transition"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-9 px-5 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition shadow-card"
+                className="h-9 px-5 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold transition shadow-card"
               >
                 Save Reservation
               </button>
@@ -630,7 +623,7 @@ export function ReservationsView() {
       {/* View Note Modal */}
       {noteModalItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#103A2D]/45 backdrop-blur-[1px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Reservation Note"
@@ -638,33 +631,33 @@ export function ReservationsView() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#111A2E] rounded-2xl border border-[#E5E7EB] dark:border-[#1E293B] shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-[#14201B] rounded-[16px] border border-[#E3E8DF] dark:border-[#25372E] shadow-elevated w-full max-w-md max-h-[90vh] overflow-y-auto"
           >
-            <div className="px-5 py-4 border-b border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#111827] dark:text-white">
+            <div className="px-5 py-4 border-b border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#202C26] dark:text-[#F2F5F0]">
                 Note — {noteModalItem.guestName}
               </h2>
               <button
                 type="button"
                 onClick={() => setNoteModalItem(null)}
                 aria-label="Close note"
-                className="w-8 h-8 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] flex items-center justify-center text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+                className="w-8 h-8 rounded-[9px] border border-[#E3E8DF] dark:border-[#25372E] flex items-center justify-center text-[#68736C] hover:text-[#202C26] hover:bg-[#EDF1EA] transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 text-sm text-[#111827] dark:text-slate-200 leading-relaxed">
+            <div className="p-5 text-sm text-[#202C26] dark:text-[#F2F5F0] leading-relaxed">
               {noteModalItem.note?.trim()
                 ? noteModalItem.note
                 : 'No special notes recorded for this reservation.'}
             </div>
 
-            <div className="px-5 py-3 border-t border-[#E5E7EB] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] flex justify-end">
+            <div className="px-5 py-3 border-t border-[#E3E8DF] dark:border-[#25372E] bg-[#F6F7F3] dark:bg-[#0D1512] flex justify-end">
               <button
                 type="button"
                 onClick={() => setNoteModalItem(null)}
-                className="h-9 px-4 rounded-lg bg-[#0D6EFD] hover:bg-[#0A58CA] text-white text-xs font-semibold transition"
+                className="h-9 px-4 rounded-[10px] bg-[#176B52] hover:bg-[#125640] text-white text-xs font-semibold transition"
               >
                 Close
               </button>

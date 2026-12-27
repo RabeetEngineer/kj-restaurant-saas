@@ -146,7 +146,8 @@ describe('POS Bill Summary, Split Bill Math & Receipt Formatting', () => {
     expect(html).toContain('Lahore Spice &amp; Karahi');
     expect(html).toContain('ORD-1042');
     expect(html).toContain('Mutton Karahi');
-    expect(html).toContain('Paid via Cash');
+    expect(html).toContain('Payment Status: PAID');
+    expect(html).toContain('Method: Cash');
   });
 });
 

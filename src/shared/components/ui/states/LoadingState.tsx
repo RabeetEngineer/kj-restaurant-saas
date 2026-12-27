@@ -17,8 +17,8 @@ export function LoadingState({
       aria-busy="true"
       role="status"
     >
-      <div className="w-10 h-10 mx-auto rounded-full border-4 border-slate-200 border-t-brand-primary animate-spin" />
-      <p className="text-sm font-semibold text-slate-600 mt-4">{label}</p>
+      <div className="w-10 h-10 mx-auto rounded-full border-4 border-[#E3E8DF] border-t-[#176B52] animate-spin" />
+      <p className="text-sm font-semibold text-[#68736C] dark:text-[#9AA89F] mt-4">{label}</p>
     </div>
   );
 }

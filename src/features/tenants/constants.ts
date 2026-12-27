@@ -14,13 +14,13 @@ export interface StorefrontThemeOption {
 export const STOREFRONT_THEMES: StorefrontThemeOption[] = [
   {
     id: 'qsr',
-    name: 'QSR Emerald Fast Food',
-    subtitle: 'Pure White & Emerald Green • BOGO Combo Banner • 2-Col Tactile Stepper Cards',
-    badge: 'Image 1 • Fast Food & Cafes',
-    bgPreview: '#FFFFFF',
-    accentPreview: '#059669',
-    secondaryPreview: '#0F172A',
-    textPreview: '#0F172A',
+    name: 'Jade Heritage Signature',
+    subtitle: 'Warm Ivory & Deep Jade Green • Bilingual Cards • Clean Tactile Steppers',
+    badge: 'Default • Modern Hospitality',
+    bgPreview: '#F6F7F3',
+    accentPreview: '#176B52',
+    secondaryPreview: '#103A2D',
+    textPreview: '#202C26',
   },
   {
     id: 'bbq_dark',
@@ -54,9 +54,9 @@ export const TENANTS: TenantConfig[] = [
     name: 'Karobar Jadeed Bistro',
     tagline: 'Smart Digital Dining & POS Demo',
     city: 'Lahore, Pakistan',
-    primary: '#0B2559', // Deep Navy
-    accent: '#059669',  // Emerald Green
-    surface: '#F4F8FB', // Soft Sky Ivory
+    primary: '#176B52', // Jade Heritage
+    accent: '#176B52',  // Primary Jade
+    surface: '#F6F7F3', // Warm Ivory Canvas
     currency: 'PKR',
     taxRate: 16,
     serviceChargeRate: 0,

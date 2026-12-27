@@ -17,25 +17,30 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandLogo, getDisplayBrandName } from '@/components/ui/BrandLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { CenterNavTabs } from './CenterNavTabs';
-import { useStaffSession } from '@/features/auth';
+import { CenterNavTabs, POS_WORKSPACE_TAB_IDS } from './CenterNavTabs';
+import { useStaffSession, getHomeRouteForRole, type StaffRole } from '@/features/auth';
 import { useTenant } from '@/features/tenants';
 
 export interface PosShellProps {
   children: React.ReactNode;
 }
 
-const LAUNCHER_LINKS = [
-  { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { label: 'POS', href: '/pos', icon: CreditCard },
-  { label: 'Orders', href: '/orders', icon: ShoppingBag },
-  { label: 'Kitchen', href: '/kitchen', icon: ChefHat },
-  { label: 'Reservations', href: '/reservations', icon: CalendarClock },
-  { label: 'Tables', href: '/tables', icon: LayoutGrid },
-  { label: 'Agency Hub', href: '/agency', icon: ShieldCheck },
-  { label: 'Login', href: '/login', icon: LogIn },
+const LAUNCHER_LINKS: Array<{
+  label: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  allowedRoles: StaffRole[];
+}> = [
+  { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, allowedRoles: ['owner', 'super_admin'] },
+  { label: 'POS', href: '/pos', icon: CreditCard, allowedRoles: ['cashier', 'owner', 'super_admin'] },
+  { label: 'Orders', href: '/orders', icon: ShoppingBag, allowedRoles: ['cashier', 'owner', 'super_admin'] },
+  { label: 'Kitchen', href: '/kitchen', icon: ChefHat, allowedRoles: ['kitchen', 'owner', 'super_admin'] },
+  { label: 'Reservations', href: '/reservations', icon: CalendarClock, allowedRoles: ['owner', 'super_admin'] },
+  { label: 'Tables', href: '/tables', icon: LayoutGrid, allowedRoles: ['cashier', 'owner', 'super_admin'] },
+  { label: 'Agency Hub', href: '/agency', icon: ShieldCheck, allowedRoles: ['super_admin'] },
+  { label: 'Login', href: '/login', icon: LogIn, allowedRoles: ['cashier', 'kitchen', 'owner', 'super_admin'] },
 ];
 
 function getInitials(name?: string | null, email?: string | null): string {
@@ -57,6 +62,18 @@ export function PosShell({ children }: PosShellProps) {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const initials = useMemo(() => getInitials(fullName, email), [fullName, email]);
+  const isAgencyAdmin = role === 'super_admin';
+  const canSeeAdmin = role === 'owner' || isAgencyAdmin;
+  const canSeeOrders = role === 'cashier' || role === 'owner' || isAgencyAdmin;
+  const homeRoute = getHomeRouteForRole(role);
+  const tenantDisplayName = useMemo(() => getDisplayBrandName(tenant?.name), [tenant?.name]);
+  const launcherLinks = useMemo(
+    () =>
+      LAUNCHER_LINKS.filter((item) =>
+        role ? item.allowedRoles.includes(role) : item.href === '/login'
+      ),
+    [role]
+  );
 
   const closeAllMenus = () => {
     setLauncherOpen(false);
@@ -64,20 +81,44 @@ export function PosShell({ children }: PosShellProps) {
     setProfileOpen(false);
   };
 
+  React.useEffect(() => {
+    if (!launcherOpen && !notifOpen && !profileOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-dropdown-root="true"]')) return;
+      setLauncherOpen(false);
+      setNotifOpen(false);
+      setProfileOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLauncherOpen(false);
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [launcherOpen, notifOpen, profileOpen]);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1220] text-[#111827] dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#F1F3EE] dark:bg-[#0D1512] text-[#0E1F18] dark:text-[#F2F5F0]">
       {/* Sticky Topbar (h-16, clean white, NO left sidebar) */}
-      <header className="sticky top-0 z-40 h-16 shrink-0 bg-white dark:bg-[#111A2E] border-b border-[#E5E7EB] dark:border-[#1E293B] px-4 lg:px-5 flex items-center justify-between gap-3">
+      <header data-dropdown-root="true" className="sticky top-0 z-40 h-16 shrink-0 bg-white dark:bg-[#14201B] border-b border-[#CFDAD2] dark:border-[#25372E] px-4 lg:px-5 flex items-center justify-between gap-3">
         {/* Left: Karobar Jadeed Logo + App Launcher Dropdown + Visible Dashboard Button */}
         <div className="flex items-center gap-2.5 shrink-0 min-w-0 relative">
           <Link
-            href="/pos"
-            className="flex items-center focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40 rounded-lg"
-            title="Karobar Jadeed POS"
+            href={homeRoute}
+            className="flex items-center focus:outline-none focus:ring-2 focus:ring-[#176B52]/35 rounded-[9px]"
+            title={tenantDisplayName}
           >
             <BrandLogo
               logoUrl={tenant?.logoUrl}
-              tenantName="Karobar Jadeed"
+              tenantName={tenantDisplayName}
               size="sm"
             />
           </Link>
@@ -92,38 +133,40 @@ export function PosShell({ children }: PosShellProps) {
             title="Switch workspace"
             aria-label="Open app launcher"
             aria-expanded={launcherOpen}
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40 ${
+            className={`inline-flex items-center justify-center w-9 h-9 rounded-[9px] border transition focus:outline-none focus:ring-2 focus:ring-[#0F6B4E]/35 ${
               launcherOpen
-                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0D6EFD]'
-                : 'border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#0D6EFD] hover:border-[#BFDBFE] hover:bg-[#EFF6FF]'
+                ? 'border-[#0F6B4E]/40 bg-[#E6F1EB] text-[#0F6B4E]'
+                : 'border-[#CFDAD2] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#42524A] dark:text-[#9AA89F] hover:text-[#0F6B4E] hover:border-[#0F6B4E]/40 hover:bg-[#E6F1EB]'
             }`}
           >
             <LayoutGrid className="w-4 h-4" />
           </button>
 
-          <Link
-            href="/admin"
-            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#111827] dark:text-slate-100 hover:border-[#BFDBFE] hover:text-[#0D6EFD] hover:bg-[#EFF6FF] transition"
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
-          </Link>
+          {canSeeAdmin && (
+            <Link
+              href="/admin"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-[9px] border border-[#CFDAD2] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-xs font-semibold text-[#0E1F18] dark:text-[#F2F5F0] hover:border-[#0F6B4E]/40 hover:text-[#0F6B4E] hover:bg-[#E6F1EB] transition"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>Dashboard</span>
+            </Link>
+          )}
 
           {launcherOpen && (
-            <div className="absolute left-0 top-12 w-56 rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] shadow-xl py-1.5 z-50">
-              <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+            <div className="absolute left-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50">
+              <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#A1AAA2]">
                 Go To Screen
               </p>
-              {LAUNCHER_LINKS.map((item) => {
+              {launcherLinks.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => setLauncherOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#111827] dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#0D6EFD] transition"
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52] transition"
                   >
-                    <Icon className="w-3.5 h-3.5 text-[#6B7280]" />
+                    <Icon className="w-3.5 h-3.5 text-[#68736C]" />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -132,21 +175,23 @@ export function PosShell({ children }: PosShellProps) {
           )}
         </div>
 
-        {/* Center: 5-Tab Pill Track */}
+        {/* Center: POS | Orders | Table Switcher */}
         <div className="hidden md:flex items-center justify-center flex-1 min-w-0">
-          <CenterNavTabs />
+          <CenterNavTabs tabIds={POS_WORKSPACE_TAB_IDS} />
         </div>
 
         {/* Right: Analytics, Theme Toggle, Bell Popover, Settings, Avatar Menu */}
         <div className="flex items-center gap-2 shrink-0 relative">
-          <Link
-            href="/admin"
-            title="Analytics & Dashboard"
-            aria-label="Analytics & Dashboard"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#0D6EFD] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40"
-          >
-            <BarChart3 className="w-4 h-4" />
-          </Link>
+          {canSeeAdmin && (
+            <Link
+              href="/admin"
+              title="Analytics & Dashboard"
+              aria-label="Analytics & Dashboard"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-[9px] border border-[#CFDAD2] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#42524A] dark:text-[#9AA89F] hover:text-[#0F6B4E] hover:border-[#0F6B4E]/40 hover:bg-[#E6F1EB] transition focus:outline-none focus:ring-2 focus:ring-[#0F6B4E]/35"
+            >
+              <BarChart3 className="w-4 h-4" />
+            </Link>
+          )}
 
           <ThemeToggle compact defaultTheme="light" storageKey="kj-ui-theme" />
 
@@ -160,23 +205,25 @@ export function PosShell({ children }: PosShellProps) {
             title="Notifications"
             aria-label="Notifications"
             aria-expanded={notifOpen}
-            className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40 ${
+            className={`relative inline-flex items-center justify-center w-9 h-9 rounded-[9px] border transition focus:outline-none focus:ring-2 focus:ring-[#0F6B4E]/35 ${
               notifOpen
-                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0D6EFD]'
-                : 'border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6]'
+                ? 'border-[#0F6B4E]/40 bg-[#E6F1EB] text-[#0F6B4E]'
+                : 'border-[#CFDAD2] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#42524A] dark:text-[#9AA89F] hover:text-[#0E1F18] hover:bg-[#E8ECE5]'
             }`}
           >
             <Bell className="w-4 h-4" />
           </button>
 
-          <Link
-            href="/admin?tab=settings"
-            title="Settings"
-            aria-label="Settings"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#0D6EFD] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition focus:outline-none focus:ring-2 focus:ring-[#0D6EFD]/40"
-          >
-            <Settings className="w-4 h-4" />
-          </Link>
+          {canSeeAdmin && (
+            <Link
+              href="/admin?tab=settings"
+              title="Settings"
+              aria-label="Settings"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-[9px] border border-[#CFDAD2] dark:border-[#25372E] bg-white dark:bg-[#14201B] text-[#42524A] dark:text-[#9AA89F] hover:text-[#0F6B4E] hover:border-[#0F6B4E]/40 hover:bg-[#E6F1EB] transition focus:outline-none focus:ring-2 focus:ring-[#0F6B4E]/35"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
+          )}
 
           <button
             type="button"
@@ -188,27 +235,29 @@ export function PosShell({ children }: PosShellProps) {
             title={fullName || email || 'Staff Profile'}
             aria-label="Open profile menu"
             aria-expanded={profileOpen}
-            className="w-9 h-9 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#0D6EFD] text-xs font-bold flex items-center justify-center shrink-0 select-none hover:ring-2 hover:ring-[#0D6EFD]/30 transition"
+            className="w-9 h-9 rounded-full bg-[#E6F1EB] border border-[#0F6B4E]/35 text-[#0F6B4E] text-xs font-bold flex items-center justify-center shrink-0 select-none hover:ring-2 hover:ring-[#0F6B4E]/30 transition"
           >
             {initials}
           </button>
 
           {/* Notifications Popover */}
           {notifOpen && (
-            <div className="absolute right-0 top-12 w-72 rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] shadow-xl p-3 z-50 space-y-2">
-              <div className="flex items-center justify-between pb-2 border-b border-[#F3F4F6]">
-                <span className="text-xs font-bold text-[#111827] dark:text-white">
+            <div className="absolute right-0 top-12 w-72 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown p-3 z-50 space-y-2">
+              <div className="flex items-center justify-between pb-2 border-b border-[#E3E8DF] dark:border-[#25372E]">
+                <span className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0]">
                   Notifications
                 </span>
-                <Link
-                  href="/orders"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-[11px] font-semibold text-[#0D6EFD] hover:underline"
-                >
-                  View Orders
-                </Link>
+                {canSeeOrders && (
+                  <Link
+                    href="/orders"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-[11px] font-semibold text-[#176B52] hover:underline"
+                  >
+                    View Orders
+                  </Link>
+                )}
               </div>
-              <p className="text-xs text-[#6B7280] py-2 text-center">
+              <p className="text-xs text-[#68736C] dark:text-[#9AA89F] py-2 text-center">
                 No unread alerts right now.
               </p>
             </div>
@@ -216,28 +265,30 @@ export function PosShell({ children }: PosShellProps) {
 
           {/* Profile / Sign Out Popover */}
           {profileOpen && (
-            <div className="absolute right-0 top-12 w-56 rounded-xl border border-[#E5E7EB] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] shadow-xl py-1.5 z-50">
-              <div className="px-3 py-2 border-b border-[#F3F4F6]">
-                <p className="text-xs font-bold text-[#111827] dark:text-white truncate">
+            <div className="absolute right-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50">
+              <div className="px-3 py-2 border-b border-[#E3E8DF] dark:border-[#25372E]">
+                <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                   {fullName || 'Staff User'}
                 </p>
-                <p className="text-[11px] text-[#6B7280] truncate">
+                <p className="text-[11px] text-[#68736C] dark:text-[#9AA89F] truncate">
                   {email || (role ? role.replace('_', ' ') : 'Signed in')}
                 </p>
               </div>
-              <Link
-                href="/admin"
-                onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#111827] dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#0D6EFD]"
-              >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                Dashboard
-              </Link>
+              {canSeeAdmin && (
+                <Link
+                  href="/admin"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  Dashboard
+                </Link>
+              )}
               {role === 'super_admin' && (
                 <Link
                   href="/agency"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#111827] dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#0D6EFD]"
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Agency Hub
@@ -247,9 +298,11 @@ export function PosShell({ children }: PosShellProps) {
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
-                  void signOut().then(() => router.push('/login'));
+                  void signOut().then(() => {
+                    window.location.replace('/login');
+                  });
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#C45454] hover:bg-[#F9EAEA]"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
@@ -260,12 +313,12 @@ export function PosShell({ children }: PosShellProps) {
       </header>
 
       {/* Mobile tab strip */}
-      <div className="md:hidden bg-white dark:bg-[#111A2E] border-b border-[#E5E7EB] dark:border-[#1E293B] px-3 py-2 flex justify-center">
-        <CenterNavTabs />
+      <div className="md:hidden bg-white dark:bg-[#14201B] border-b border-[#CFDAD2] dark:border-[#25372E] px-3 py-2 flex justify-center">
+        <CenterNavTabs tabIds={POS_WORKSPACE_TAB_IDS} />
       </div>
 
       {/* Main Viewport Container */}
-      <main className="flex-1 min-h-0 flex flex-col bg-[#F8FAFC] dark:bg-[#0B1220]">
+      <main className="flex-1 min-h-0 flex flex-col bg-[#F1F3EE] dark:bg-[#0D1512]">
         {children}
       </main>
     </div>

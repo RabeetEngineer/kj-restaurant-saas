@@ -1,92 +1,47 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Search,
-  Bell,
-  Plus,
-  Minus,
-  ShoppingBag,
+  Clock,
   Flame,
-  X,
+  Minus,
+  Package,
+  Plus,
+  Search,
   SearchX,
+  Truck,
+  UtensilsCrossed,
+  X,
 } from 'lucide-react';
-import { FALLBACK_DISH_IMAGE } from '@/features/menu/constants';
-import { MenuItem } from '@/features/menu/types';
-import { StorefrontThemeProps } from './types';
+import type { MenuItem } from '@/features/menu/types';
+import type { StorefrontMode, StorefrontThemeProps } from './types';
 
-function StoryCategoryIcon({ label, active }: { label: string; active: boolean }) {
-  const lower = label.toLowerCase();
-  const strokeColor = active ? '#F59E0B' : '#EA580C';
-
-  // Steak / Beef / Burgers icon
-  if (lower.includes('steak') || lower.includes('burger') || lower.includes('fast')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none" stroke={strokeColor} strokeWidth="2">
-        <path
-          d="M12 20 C12 12, 28 10, 35 16 C40 21, 38 31, 29 34 C20 37, 12 31, 12 20 Z"
-          strokeLinecap="round"
-        />
-        <path d="M12 24 C12 33, 20 39, 29 37 C37 35, 39 27, 38 22" strokeLinecap="round" />
-        <circle cx="22" cy="21" r="3.5" />
-        <path d="M28 18 L32 23 M26 25 L31 28" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
-  // Mocktails / Beverages / Drinks icon
-  if (lower.includes('mocktail') || lower.includes('beverage') || lower.includes('drink')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none" stroke={strokeColor} strokeWidth="2">
-        <path d="M16 14 H34 L31 27 C30 31, 20 31, 19 27 Z" strokeLinejoin="round" />
-        <path d="M25 30 V39 M19 39 H31" strokeLinecap="round" />
-        <circle cx="16" cy="14" r="3.5" />
-        <path d="M28 14 L32 8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
-  // Desserts / Rice / Sweet icon
-  if (lower.includes('dessert') || lower.includes('sweet') || lower.includes('rice') || lower.includes('biryani')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none" stroke={strokeColor} strokeWidth="2">
-        <path d="M14 24 L26 15 L36 22 V34 H14 Z" strokeLinejoin="round" />
-        <path d="M14 28 H36 M14 34 H36" strokeLinecap="round" />
-        <circle cx="25" cy="13" r="2.5" />
-      </svg>
-    );
-  }
-
-  // Default Platter / Karahi / BBQ Grill icon
-  return (
-    <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none" stroke={strokeColor} strokeWidth="2">
-      <circle cx="24" cy="24" r="11" />
-      <circle cx="24" cy="24" r="7.5" strokeDasharray="3 2" />
-      <path d="M10 21 C8 23, 8 25, 10 27 M38 21 C40 23, 40 25, 38 27" strokeLinecap="round" />
-      <path d="M20 21 L28 27 M28 21 L20 27" strokeLinecap="round" />
-    </svg>
-  );
-}
+const MODE_META: Record<
+  StorefrontMode,
+  { label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  'Dine-In': { label: 'Dine-In', icon: UtensilsCrossed },
+  Delivery: { label: 'Home Delivery', icon: Truck },
+  Takeaway: { label: 'Self Pickup', icon: Package },
+};
 
 export function BbqDarkTheme({
-  tenant,
   featureFlags,
   menu,
   filteredMenu,
   categories,
+  categoryRecords = [],
   selectedCategory,
   onSelectCategory,
   searchQuery,
   onSearchChange,
-  isTableQrMode,
+  orderMode,
+  availableModes,
+  onSelectOrderMode,
+  diningTables,
   selectedTable,
-  tables,
   onSelectTable,
-  onlineOrderMode,
-  onSelectOnlineOrderMode,
   cart,
-  cartTotals,
-  onOpenCart,
   onAddItem,
   onCustomizeItem,
   onUpdateItemQty,
@@ -94,38 +49,24 @@ export function BbqDarkTheme({
   getItemPrice,
   formatDisplayPrice,
 }: StorefrontThemeProps) {
-  const urdu = featureFlags.dual_language_urdu;
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const showUrdu = featureFlags.dual_language_urdu;
 
-  // Story-style categories combining sleek display labels with real category filters
-  const storyItems = useMemo(() => {
-    const realCats = categories.filter((c) => c !== 'All');
-    const displayMap: Array<{ key: string; label: string }> = [
-      { key: 'All', label: 'Platters' },
-      ...realCats.map((cat) => {
-        if (cat.toLowerCase().includes('burger')) return { key: cat, label: 'Steaks & Grill' };
-        if (cat.toLowerCase().includes('karahi')) return { key: cat, label: 'Charcoal BBQ' };
-        if (cat.toLowerCase().includes('rice')) return { key: cat, label: 'Pulao & Rice' };
-        if (cat.toLowerCase().includes('beverage')) return { key: cat, label: 'Mocktails' };
-        return { key: cat, label: cat.split(' ')[0] };
-      }),
-    ];
-    return displayMap;
-  }, [categories]);
+  const categoryCountMap = useMemo(() => {
+    const map: Record<string, number> = { All: menu.length };
+    for (const item of menu) {
+      map[item.category] = (map[item.category] || 0) + 1;
+    }
+    return map;
+  }, [menu]);
 
-  // Spotlight "Chef's Fire Pick" dish (first popular item or first available item)
-  const spotlightItem = useMemo(
-    () =>
-      filteredMenu.find((m) => m.popular && m.available) ||
-      filteredMenu[0] ||
-      menu[0],
-    [filteredMenu, menu]
-  );
-
-  const listItems = useMemo(() => {
-    if (!spotlightItem) return filteredMenu;
-    const rest = filteredMenu.filter((m) => m.id !== spotlightItem.id);
-    return rest.length > 0 ? rest : filteredMenu;
-  }, [filteredMenu, spotlightItem]);
+  const categoryUrduMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const rec of categoryRecords) {
+      if (rec.nameUrdu) map[rec.name] = rec.nameUrdu;
+    }
+    return map;
+  }, [categoryRecords]);
 
   const getItemMinPrice = (item: MenuItem) => {
     const activePortions = featureFlags.enable_portions ? item.portions ?? [] : [];
@@ -136,46 +77,45 @@ export function BbqDarkTheme({
     return Math.min(...prices);
   };
 
-  const renderAmberButton = (item: MenuItem, size: 'md' | 'lg' = 'md') => {
+  const renderControl = (item: MenuItem) => {
     const customizable = hasOptions(item);
     const simpleKey = `${item.id}||`;
     const simpleLine = cart.find((c) => (c.lineKey ?? c.id) === simpleKey);
-    const totalItemQty = cart
+    const totalQty = cart
       .filter((c) => c.id === item.id)
       .reduce((sum, c) => sum + c.qty, 0);
 
     if (!item.available) {
       return (
-        <span className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-800 text-zinc-500">
+        <span className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-zinc-800 text-zinc-500">
           Sold Out
         </span>
       );
     }
 
-    if (totalItemQty > 0) {
+    if (totalQty > 0) {
       const targetLine = simpleLine || cart.find((c) => c.id === item.id);
       const targetKey = targetLine ? targetLine.lineKey ?? targetLine.id : simpleKey;
-
       return (
-        <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#F59E0B] text-zinc-950 font-extrabold text-xs shadow-[0_0_15px_rgba(245,158,11,0.35)]">
+        <div className="inline-flex items-center gap-1 px-1 py-0.5 rounded-full bg-[#F59E0B] text-zinc-950 font-extrabold text-xs shadow-sm shrink-0">
           <button
             type="button"
             onClick={() => onUpdateItemQty(targetKey, -1)}
             aria-label={`Decrease ${item.name}`}
-            className="w-5 h-5 rounded-lg hover:bg-black/15 flex items-center justify-center"
+            className="w-6 h-6 rounded-full hover:bg-black/15 flex items-center justify-center"
           >
-            <Minus className="w-3.5 h-3.5 stroke-[2.75]" />
+            <Minus className="w-3 h-3 stroke-[2.5]" />
           </button>
-          <span className="min-w-[14px] text-center">{totalItemQty}</span>
+          <span className="min-w-[16px] text-center text-[11.5px] tabular-nums">{totalQty}</span>
           <button
             type="button"
             onClick={() =>
               customizable ? onCustomizeItem(item) : onUpdateItemQty(targetKey, 1)
             }
             aria-label={`Increase ${item.name}`}
-            className="w-5 h-5 rounded-lg hover:bg-black/15 flex items-center justify-center"
+            className="w-6 h-6 rounded-full hover:bg-black/15 flex items-center justify-center"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+            <Plus className="w-3 h-3 stroke-[2.5]" />
           </button>
         </div>
       );
@@ -185,264 +125,231 @@ export function BbqDarkTheme({
       <button
         type="button"
         onClick={() => onAddItem(item)}
-        className={`inline-flex items-center justify-center gap-1 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-zinc-950 font-extrabold transition active:scale-95 shadow-[0_0_16px_rgba(245,158,11,0.3)] ${
-          size === 'lg' ? 'px-4 py-2 text-xs sm:text-sm' : 'px-3.5 py-1.5 text-xs'
-        }`}
+        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F59E0B] hover:bg-amber-400 text-zinc-950 font-extrabold text-[11px] sm:text-xs transition shrink-0"
       >
-        <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+        <Plus className="w-3 h-3 stroke-[2.75]" />
         <span>Add</span>
       </button>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-white rounded-3xl p-4 sm:p-6 pb-32 shadow-2xl border border-zinc-800/80">
-      {/* Top Bar: Glowing Mode Badge + Dark Search + Bell/Cart */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 mb-6">
-        {isTableQrMode ? (
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#18181B] border border-[#F59E0B]/70 shadow-[0_0_20px_rgba(245,158,11,0.28)] shrink-0">
-            <Flame className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
-            <select
-              aria-label="Select dining table"
-              value={selectedTable}
-              onChange={(e) => onSelectTable(e.target.value)}
-              className="bg-transparent text-xs font-extrabold text-white focus:outline-none cursor-pointer"
-            >
-              {tables.map((t) => (
-                <option key={t} value={t} className="bg-zinc-900 text-white">
-                  {t} • Live BBQ
-                </option>
-              ))}
-            </select>
+    <div className="bg-[#09090B] text-white rounded-[18px] p-3 sm:p-4 border border-zinc-800 space-y-3">
+      {/* Compact Sticky Control Bar */}
+      <div className="sticky top-2 z-30 bg-[#09090B]/95 backdrop-blur-md py-1.5 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search menu..."
+              aria-label="Search menu"
+              className="w-full h-10 pl-10 pr-9 rounded-full bg-[#18181B] border border-zinc-800 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/70"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() =>
-              onSelectOnlineOrderMode(
-                onlineOrderMode === 'Delivery' ? 'Takeaway' : 'Delivery'
-              )
-            }
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#18181B] border border-[#F59E0B]/70 shadow-[0_0_20px_rgba(245,158,11,0.28)] text-xs font-extrabold shrink-0"
-          >
-            <Flame className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
-            <span className="text-white">
-              {onlineOrderMode === 'Delivery' ? 'Delivery' : 'Pickup'}
-            </span>
-            <span className="text-[#F59E0B]">• Live BBQ</span>
-          </button>
-        )}
 
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-[160px]">
-          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search menu..."
-            aria-label="Search menu"
-            className="w-full pl-9 pr-8 py-2 rounded-full bg-[#18181B] border border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/70"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            {availableModes.length > 1 && (
+              <div className="inline-flex items-center p-0.5 rounded-full bg-[#18181B] border border-zinc-800">
+                {availableModes.map((mode) => {
+                  const meta = MODE_META[mode];
+                  const Icon = meta.icon;
+                  const active = orderMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onSelectOrderMode(mode)}
+                      className={`h-8 px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition ${
+                        active
+                          ? 'bg-[#F59E0B] text-zinc-950 font-extrabold'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {orderMode === 'Dine-In' && diningTables.length > 0 && (
+              <select
+                aria-label="Select dining table"
+                value={selectedTable}
+                onChange={(e) => onSelectTable(e.target.value)}
+                className="h-9 px-3 rounded-full bg-[#18181B] border border-[#F59E0B]/60 text-[11.5px] font-bold text-[#FCD34D] focus:outline-none cursor-pointer shrink-0"
+              >
+                <option value="" className="bg-zinc-900">
+                  Table...
+                </option>
+                {diningTables.map((t) => (
+                  <option key={t} value={t} className="bg-zinc-900 text-white">
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
 
-        {/* Notification / Tray Button */}
-        <button
-          type="button"
-          onClick={onOpenCart}
-          aria-label="Open order tray"
-          className="relative p-2.5 rounded-full bg-[#18181B] border border-zinc-800 hover:border-[#F59E0B]/60 text-zinc-300 transition shrink-0"
-        >
-          <Bell className="w-4 h-4" />
-          {cartTotals.count > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#F59E0B] text-zinc-950 text-[10px] font-extrabold flex items-center justify-center">
-              {cartTotals.count}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Horizontal Circular Story-Style Category Icons with Active Glow Ring */}
-      <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar py-2 mb-6">
-        {storyItems.map((story) => {
-          const active = selectedCategory === story.key;
-          return (
-            <button
-              key={story.key}
-              type="button"
-              onClick={() => onSelectCategory(story.key)}
-              aria-pressed={active}
-              className="flex flex-col items-center gap-2 shrink-0 group focus:outline-none"
-            >
-              <div
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center transition-all p-1 ${
+        {/* Real Categories from Supabase */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            const urduCat = showUrdu && cat !== 'All' ? categoryUrduMap[cat] : undefined;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => onSelectCategory(cat)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
                   active
-                    ? 'bg-gradient-to-b from-amber-500/25 to-zinc-900 border-2 border-[#F59E0B] shadow-[0_0_24px_rgba(245,158,11,0.55)] scale-105'
-                    : 'bg-[#141418] border border-amber-700/40 hover:border-amber-500/70'
+                    ? 'bg-[#F59E0B] text-zinc-950 border-[#F59E0B] font-extrabold'
+                    : 'bg-[#18181B] text-zinc-300 border-zinc-800 hover:border-[#F59E0B]/50'
                 }`}
               >
-                <div
-                  className={`w-full h-full rounded-full flex items-center justify-center border ${
-                    active ? 'border-amber-400/50 bg-[#18181B]' : 'border-zinc-800 bg-[#121215]'
+                <span>{cat}</span>
+                {urduCat && (
+                  <span dir="rtl" className="font-urdu text-[13px] leading-none font-normal">
+                    {urduCat}
+                  </span>
+                )}
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
+                    active ? 'bg-black/15 text-zinc-950' : 'bg-zinc-800 text-zinc-400'
                   }`}
                 >
-                  <StoryCategoryIcon label={story.label} active={active} />
-                </div>
-              </div>
-              <span
-                className={`text-xs tracking-wide transition ${
-                  active ? 'font-extrabold text-white' : 'font-semibold text-zinc-400 group-hover:text-zinc-200'
-                }`}
-              >
-                {story.label}
-              </span>
-            </button>
-          );
-        })}
+                  {categoryCountMap[cat] ?? 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {filteredMenu.length === 0 ? (
-        <div className="text-center py-16 bg-[#141418] rounded-3xl border border-zinc-800">
-          <SearchX className="w-10 h-10 mx-auto text-zinc-600 mb-2" />
-          <p className="text-sm font-extrabold text-zinc-200">No smoky dishes match your search</p>
+        <div className="text-center py-14 bg-[#141418] rounded-[16px] border border-zinc-800">
+          <SearchX className="w-9 h-9 mx-auto text-zinc-600 mb-2" />
+          <p className="text-sm font-bold text-zinc-200">No dishes match your search</p>
           <button
             type="button"
             onClick={() => {
               onSearchChange('');
               onSelectCategory('All');
             }}
-            className="mt-2 text-xs font-extrabold text-[#F59E0B] underline"
+            className="mt-2.5 text-xs font-bold text-[#F59E0B] underline"
           >
-            Show all grill specials
+            Reset Filters
           </button>
         </div>
       ) : (
-        <>
-          {/* Full-Width "Chef's Fire Pick" Spotlight Card */}
-          {spotlightItem && (
-            <div className="relative rounded-3xl overflow-hidden bg-gradient-to-b from-[#18181C] to-[#101013] border border-zinc-800/90 shadow-2xl mb-5">
-              <div className="relative h-52 sm:h-64 w-full overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={spotlightItem.image}
-                  alt={spotlightItem.name}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = FALLBACK_DISH_IMAGE;
-                  }}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#101013] via-[#101013]/45 to-transparent" />
-
-                {/* Chef's Fire Pick Badge */}
-                <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/80 backdrop-blur-md border border-[#F59E0B]/50 text-[#FCD34D] text-xs font-extrabold shadow-md">
-                  <Flame className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-                  <span>Chef&apos;s Fire Pick</span>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 -mt-12 relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight">
-                    {spotlightItem.name}
-                  </h2>
-                  {urdu && spotlightItem.nameUrdu && (
-                    <p dir="rtl" className="font-urdu text-sm text-amber-300/90 mt-0.5">
-                      {spotlightItem.nameUrdu}
-                    </p>
-                  )}
-                  <p className="text-xs sm:text-sm text-zinc-400 mt-0.5 line-clamp-1">
-                    {spotlightItem.description || 'Slow-grilled over open coals'}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span className="text-base sm:text-lg font-extrabold text-[#F59E0B]">
-                    {formatDisplayPrice(getItemMinPrice(spotlightItem))}
-                  </span>
-                  {renderAmberButton(spotlightItem, 'lg')}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Dark Glassmorphic Menu List Rows */}
-          <div className="space-y-3">
-            {listItems.map((item) => {
-              const minPrice = getItemMinPrice(item);
-              return (
-                <div
-                  key={item.id}
-                  className={`rounded-2xl bg-[#141418]/90 backdrop-blur-md border border-zinc-800/90 p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-lg hover:border-zinc-700 transition ${
-                    !item.available ? 'opacity-55' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+        <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3">
+          {filteredMenu.map((item, idx) => {
+            const qty = cart
+              .filter((c) => c.id === item.id)
+              .reduce((s, c) => s + c.qty, 0);
+            const showImage = Boolean(item.image && !failedImages[item.id]);
+            return (
+              <article
+                key={item.id}
+                role="button"
+                tabIndex={item.available ? 0 : -1}
+                onClick={() => {
+                  if (item.available) onCustomizeItem(item);
+                }}
+                onKeyDown={(e) => {
+                  if (item.available && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onCustomizeItem(item);
+                  }
+                }}
+                className={`rounded-[14px] overflow-hidden border flex flex-col transition cursor-pointer ${
+                  !item.available
+                    ? 'bg-[#141418] border-zinc-800 opacity-55 cursor-not-allowed'
+                    : qty > 0
+                    ? 'bg-[#1A1812] border-[#F59E0B] ring-1 ring-[#F59E0B]/30'
+                    : 'bg-[#141418] border-zinc-800 hover:border-zinc-700'
+                }`}
+              >
+                <div className="relative aspect-[16/10] max-h-36 w-full bg-zinc-900 overflow-hidden">
+                  {showImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.image}
                       alt={item.name}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = FALLBACK_DISH_IMAGE;
-                      }}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 bg-zinc-900 border border-zinc-800"
+                      loading={idx < 6 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [item.id]: true }))
+                      }
+                      className="w-full h-full object-cover"
                     />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-extrabold text-sm sm:text-base text-white truncate">
-                        {item.name}
-                      </h3>
-                      {urdu && item.nameUrdu && (
-                        <p dir="rtl" className="font-urdu text-xs text-amber-300/80">
-                          {item.nameUrdu}
-                        </p>
-                      )}
-                      <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5">
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Flame className="w-6 h-6 text-[#F59E0B]/35" />
+                    </div>
+                  )}
+                  {item.prepTime && (
+                    <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-black/75 text-zinc-100 text-[9.5px] font-bold">
+                      <Clock className="w-2.5 h-2.5 text-[#F59E0B]" />
+                      {item.prepTime}
+                    </span>
+                  )}
+                  {qty > 0 && (
+                    <span className="absolute top-1.5 right-1.5 min-w-[22px] h-5 px-1.5 rounded-full bg-[#F59E0B] text-zinc-950 text-[10.5px] font-extrabold tabular-nums inline-flex items-center justify-center">
+                      {qty}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-2.5 flex flex-col flex-1 justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0">
+                    <h3 className="text-[13px] font-bold text-white leading-snug line-clamp-1">
+                      {item.name}
+                    </h3>
+                    {showUrdu && item.nameUrdu && (
+                      <p
+                        dir="rtl"
+                        className="font-urdu text-[15px] leading-[1.65] text-amber-200 text-right truncate"
+                      >
+                        {item.nameUrdu}
+                      </p>
+                    )}
+                    {item.description && (
+                      <p className="text-[11px] text-zinc-400 line-clamp-1">
                         {item.description}
                       </p>
-                    </div>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 sm:gap-3 pl-3 border-l border-zinc-800/90 shrink-0">
-                    <span className="text-xs sm:text-sm font-extrabold text-[#F59E0B] whitespace-nowrap">
-                      {formatDisplayPrice(minPrice)}
+                  <div
+                    className="pt-1.5 border-t border-zinc-800 flex items-center justify-between gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="text-[13px] font-extrabold text-[#F59E0B] tabular-nums truncate">
+                      {formatDisplayPrice(getItemMinPrice(item))}
                     </span>
-                    {renderAmberButton(item, 'md')}
+                    {renderControl(item)}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {/* Glowing Amber Checkout Pill */}
-      {cartTotals.count > 0 && (
-        <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-md z-40">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="w-full py-3.5 pl-6 pr-3.5 rounded-full bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#F59E0B] text-zinc-950 font-extrabold text-sm sm:text-base shadow-[0_0_32px_rgba(245,158,11,0.55)] flex items-center justify-between hover:scale-[1.01] active:scale-[0.99] transition"
-          >
-            <span className="tracking-tight">
-              Order Now &nbsp;•&nbsp; {cartTotals.count} {cartTotals.count === 1 ? 'Item' : 'Items'} &nbsp;•&nbsp;{' '}
-              {formatDisplayPrice(cartTotals.total)}
-            </span>
-            <span className="w-9 h-9 rounded-full bg-amber-600/25 border border-amber-900/30 flex items-center justify-center">
-              <ShoppingBag className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
-            </span>
-          </button>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
