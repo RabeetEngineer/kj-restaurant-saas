@@ -412,21 +412,21 @@ export function TenantDirectoryGrid({
                 {/* Quick Launch & Safe Actions */}
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <Link
-                    href={`/pos?tenant=${encodeURIComponent(t.slug)}`}
+                    href={`/pos?tenant=${encodeURIComponent(t.id)}`}
                     onClick={() => onSelectTenant?.(t)}
                     className="h-8 px-2.5 rounded-[8px] border border-[#CFDAD2] bg-white dark:bg-[#0D1512] text-xs font-semibold text-[#0E1F18] dark:text-[#F2F5F0] hover:border-[#0F6B4E]/40 hover:text-[#0F6B4E] inline-flex items-center"
                   >
                     POS
                   </Link>
                   <Link
-                    href={`/kitchen?tenant=${encodeURIComponent(t.slug)}`}
+                    href={`/kitchen?tenant=${encodeURIComponent(t.id)}`}
                     onClick={() => onSelectTenant?.(t)}
                     className="h-8 px-2.5 rounded-[8px] border border-[#CFDAD2] bg-white dark:bg-[#0D1512] text-xs font-semibold text-[#0E1F18] dark:text-[#F2F5F0] hover:border-[#0F6B4E]/40 hover:text-[#0F6B4E] inline-flex items-center"
                   >
                     Kitchen
                   </Link>
                   <Link
-                    href={`/admin?tenant=${encodeURIComponent(t.slug)}`}
+                    href={`/admin?tenant=${encodeURIComponent(t.id)}`}
                     onClick={() => onSelectTenant?.(t)}
                     className="h-8 px-2.5 rounded-[8px] border border-[#CFDAD2] bg-white dark:bg-[#0D1512] text-xs font-semibold text-[#0E1F18] dark:text-[#F2F5F0] hover:border-[#0F6B4E]/40 hover:text-[#0F6B4E] inline-flex items-center"
                   >
@@ -683,7 +683,7 @@ export function TenantDirectoryGrid({
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <Link
-                        href={`/pos?tenant=${encodeURIComponent(t.slug)}`}
+                        href={`/pos?tenant=${encodeURIComponent(t.id)}`}
                         onClick={() => onSelectTenant?.(t)}
                         className="h-10 rounded-[10px] bg-white dark:bg-[#0D1512] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1.5 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] hover:bg-[#E6F1EB]/50 transition"
                       >
@@ -691,7 +691,7 @@ export function TenantDirectoryGrid({
                         POS
                       </Link>
                       <Link
-                        href={`/kitchen?tenant=${encodeURIComponent(t.slug)}`}
+                        href={`/kitchen?tenant=${encodeURIComponent(t.id)}`}
                         onClick={() => onSelectTenant?.(t)}
                         className="h-10 rounded-[10px] bg-white dark:bg-[#0D1512] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1.5 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] hover:bg-[#E6F1EB]/50 transition"
                       >
@@ -699,7 +699,7 @@ export function TenantDirectoryGrid({
                         Kitchen
                       </Link>
                       <Link
-                        href={`/admin?tenant=${encodeURIComponent(t.slug)}`}
+                        href={`/admin?tenant=${encodeURIComponent(t.id)}`}
                         onClick={() => onSelectTenant?.(t)}
                         className="h-10 rounded-[10px] bg-white dark:bg-[#0D1512] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1.5 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] hover:bg-[#E6F1EB]/50 transition"
                       >
@@ -932,7 +932,7 @@ export function TenantDirectoryGrid({
                 <div className="px-4 py-3 bg-[#F4F8F5] dark:bg-[#0D1512] border-t border-[#E3EAE5] dark:border-[#25372E] rounded-b-[15px] space-y-2.5">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     <Link
-                      href={`/pos?tenant=${encodeURIComponent(t.slug)}`}
+                      href={`/pos?tenant=${encodeURIComponent(t.id)}`}
                       onClick={() => onSelectTenant?.(t)}
                       className="h-9 px-2.5 rounded-[9px] bg-white dark:bg-[#14201B] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] transition"
                     >
@@ -940,7 +940,7 @@ export function TenantDirectoryGrid({
                       <span>POS</span>
                     </Link>
                     <Link
-                      href={`/kitchen?tenant=${encodeURIComponent(t.slug)}`}
+                      href={`/kitchen?tenant=${encodeURIComponent(t.id)}`}
                       onClick={() => onSelectTenant?.(t)}
                       className="h-9 px-2.5 rounded-[9px] bg-white dark:bg-[#14201B] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] transition"
                     >
@@ -948,7 +948,7 @@ export function TenantDirectoryGrid({
                       <span>Kitchen</span>
                     </Link>
                     <Link
-                      href={`/admin?tenant=${encodeURIComponent(t.slug)}`}
+                      href={`/admin?tenant=${encodeURIComponent(t.id)}`}
                       onClick={() => onSelectTenant?.(t)}
                       className="h-9 px-2.5 rounded-[9px] bg-white dark:bg-[#14201B] border border-[#CFDAD2] dark:border-[#25372E] text-xs font-bold text-[#0E1F18] dark:text-[#F2F5F0] inline-flex items-center justify-center gap-1 hover:border-[#0F6B4E]/50 hover:text-[#0F6B4E] transition"
                     >

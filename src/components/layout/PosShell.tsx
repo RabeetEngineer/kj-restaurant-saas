@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,7 +11,6 @@ import {
   CreditCard,
   LayoutDashboard,
   LayoutGrid,
-  LogIn,
   LogOut,
   Settings,
   ShieldCheck,
@@ -20,6 +19,7 @@ import {
 import { BrandLogo, getDisplayBrandName } from '@/components/ui/BrandLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { CenterNavTabs, POS_WORKSPACE_TAB_IDS } from './CenterNavTabs';
+import { AgencySupportBanner } from './AgencySupportBanner';
 import { useStaffSession, getHomeRouteForRole, type StaffRole } from '@/features/auth';
 import { useTenant } from '@/features/tenants';
 
@@ -37,10 +37,9 @@ const LAUNCHER_LINKS: Array<{
   { label: 'POS', href: '/pos', icon: CreditCard, allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { label: 'Orders', href: '/orders', icon: ShoppingBag, allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { label: 'Kitchen', href: '/kitchen', icon: ChefHat, allowedRoles: ['kitchen', 'owner', 'super_admin'] },
-  { label: 'Reservations', href: '/reservations', icon: CalendarClock, allowedRoles: ['owner', 'super_admin'] },
+  { label: 'Reservations', href: '/reservations', icon: CalendarClock, allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { label: 'Tables', href: '/tables', icon: LayoutGrid, allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { label: 'Agency Hub', href: '/agency', icon: ShieldCheck, allowedRoles: ['super_admin'] },
-  { label: 'Login', href: '/login', icon: LogIn, allowedRoles: ['cashier', 'kitchen', 'owner', 'super_admin'] },
 ];
 
 function getInitials(name?: string | null, email?: string | null): string {
@@ -54,8 +53,8 @@ function getInitials(name?: string | null, email?: string | null): string {
 
 export function PosShell({ children }: PosShellProps) {
   const router = useRouter();
-  const { role, fullName, email, signOut } = useStaffSession();
-  const { tenant } = useTenant();
+  const { status: authStatus, role, fullName, email, signOut } = useStaffSession();
+  const { tenant, isLoading: tenantLoading, exitSupportMode } = useTenant();
 
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -66,14 +65,24 @@ export function PosShell({ children }: PosShellProps) {
   const canSeeAdmin = role === 'owner' || isAgencyAdmin;
   const canSeeOrders = role === 'cashier' || role === 'owner' || isAgencyAdmin;
   const homeRoute = getHomeRouteForRole(role);
-  const tenantDisplayName = useMemo(() => getDisplayBrandName(tenant?.name), [tenant?.name]);
+  const tenantDisplayName = useMemo(
+    () => (tenant?.id ? getDisplayBrandName(tenant?.name) : 'Karobar Jadeed'),
+    [tenant?.id, tenant?.name]
+  );
   const launcherLinks = useMemo(
     () =>
       LAUNCHER_LINKS.filter((item) =>
-        role ? item.allowedRoles.includes(role) : item.href === '/login'
+        role ? item.allowedRoles.includes(role) : false
       ),
     [role]
   );
+
+  // Client safety redirect: Super Admin must never silently render POS without active support mode
+  useEffect(() => {
+    if (authStatus === 'authenticated' && isAgencyAdmin && !tenantLoading && !tenant?.id) {
+      router.replace('/agency');
+    }
+  }, [authStatus, isAgencyAdmin, tenantLoading, tenant?.id, router]);
 
   const closeAllMenus = () => {
     setLauncherOpen(false);
@@ -81,11 +90,11 @@ export function PosShell({ children }: PosShellProps) {
     setProfileOpen(false);
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!launcherOpen && !notifOpen && !profileOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-dropdown-root="true"]')) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest('[data-dropdown-root="true"]')) return;
       setLauncherOpen(false);
       setNotifOpen(false);
       setProfileOpen(false);
@@ -97,22 +106,45 @@ export function PosShell({ children }: PosShellProps) {
         setProfileOpen(false);
       }
     };
-    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [launcherOpen, notifOpen, profileOpen]);
 
+  const handleGoAgencyHub = () => {
+    closeAllMenus();
+    exitSupportMode();
+    router.push('/agency');
+  };
+
+  const handleSignOutClick = async () => {
+    closeAllMenus();
+    try {
+      await signOut();
+    } finally {
+      window.location.replace('/login');
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F1F3EE] dark:bg-[#0D1512] text-[#0E1F18] dark:text-[#F2F5F0]">
+      <AgencySupportBanner />
+
       {/* Sticky Topbar (h-16, clean white, NO left sidebar) */}
-      <header data-dropdown-root="true" className="sticky top-0 z-40 h-16 shrink-0 bg-white dark:bg-[#14201B] border-b border-[#CFDAD2] dark:border-[#25372E] px-4 lg:px-5 flex items-center justify-between gap-3">
-        {/* Left: Karobar Jadeed Logo + App Launcher Dropdown + Visible Dashboard Button */}
+      <header
+        data-dropdown-root="true"
+        className="sticky top-0 z-40 h-16 shrink-0 bg-white dark:bg-[#14201B] border-b border-[#CFDAD2] dark:border-[#25372E] px-4 lg:px-5 flex items-center justify-between gap-3"
+      >
+        {/* Left: Brand Logo + App Launcher Dropdown + Visible Dashboard Button */}
         <div className="flex items-center gap-2.5 shrink-0 min-w-0 relative">
           <Link
             href={homeRoute}
+            onClick={() => {
+              if (isAgencyAdmin) exitSupportMode();
+            }}
             className="flex items-center focus:outline-none focus:ring-2 focus:ring-[#176B52]/35 rounded-[9px]"
             title={tenantDisplayName}
           >
@@ -153,12 +185,29 @@ export function PosShell({ children }: PosShellProps) {
           )}
 
           {launcherOpen && (
-            <div className="absolute left-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50">
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute left-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50"
+            >
               <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#A1AAA2]">
                 Go To Screen
               </p>
               {launcherLinks.map((item) => {
                 const Icon = item.icon;
+                if (item.href === '/agency') {
+                  return (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={handleGoAgencyHub}
+                      className="w-full text-left flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52] transition"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-[#68736C]" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                }
                 return (
                   <Link
                     key={item.href}
@@ -242,7 +291,11 @@ export function PosShell({ children }: PosShellProps) {
 
           {/* Notifications Popover */}
           {notifOpen && (
-            <div className="absolute right-0 top-12 w-72 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown p-3 z-50 space-y-2">
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute right-0 top-12 w-72 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown p-3 z-50 space-y-2"
+            >
               <div className="flex items-center justify-between pb-2 border-b border-[#E3E8DF] dark:border-[#25372E]">
                 <span className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0]">
                   Notifications
@@ -265,7 +318,12 @@ export function PosShell({ children }: PosShellProps) {
 
           {/* Profile / Sign Out Popover */}
           {profileOpen && (
-            <div className="absolute right-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50">
+            <div
+              role="menu"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute right-0 top-12 w-56 rounded-[12px] border border-[#E3E8DF] dark:border-[#25372E] bg-white dark:bg-[#14201B] shadow-dropdown py-1.5 z-50"
+            >
               <div className="px-3 py-2 border-b border-[#E3E8DF] dark:border-[#25372E]">
                 <p className="text-xs font-bold text-[#202C26] dark:text-[#F2F5F0] truncate">
                   {fullName || 'Staff User'}
@@ -275,37 +333,52 @@ export function PosShell({ children }: PosShellProps) {
                 </p>
               </div>
               {canSeeAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeAllMenus();
+                    router.push('/admin');
+                  }}
+                  className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" />
-                  Dashboard
-                </Link>
+                  <span>Dashboard</span>
+                </button>
+              )}
+              {canSeeAdmin && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeAllMenus();
+                    router.push('/admin?tab=settings');
+                  }}
+                  className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Settings</span>
+                </button>
               )}
               {role === 'super_admin' && (
-                <Link
-                  href="/agency"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleGoAgencyHub}
+                  className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#202C26] dark:text-[#F2F5F0] hover:bg-[#E6F1EB] hover:text-[#176B52]"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Agency Hub
-                </Link>
+                  <span>Agency Hub</span>
+                </button>
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  void signOut().then(() => {
-                    window.location.replace('/login');
-                  });
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#C45454] hover:bg-[#F9EAEA]"
+                role="menuitem"
+                onClick={() => void handleSignOutClick()}
+                className="w-full text-left flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#C45454] hover:bg-[#F9EAEA]"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Sign Out
+                <span>Sign Out</span>
               </button>
             </div>
           )}

@@ -68,6 +68,7 @@ export function StaffManagerCard() {
       .from('staff_users')
       .select('id, auth_user_id, restaurant_id, full_name, email, role, is_active, created_at')
       .eq('restaurant_id', tenant.id)
+      .neq('role', 'super_admin')
       .order('created_at', { ascending: true });
 
     if (dbErr) {
@@ -75,7 +76,10 @@ export function StaffManagerCard() {
       setLoading(false);
       return;
     }
-    setStaff((data || []) as DbStaffUser[]);
+    const filtered = ((data || []) as DbStaffUser[]).filter(
+      (row) => (row.role || '').toLowerCase() !== 'super_admin'
+    );
+    setStaff(filtered);
     setLoading(false);
   }, [tenant.id]);
 

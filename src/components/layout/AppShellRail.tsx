@@ -84,7 +84,7 @@ export function AppShellRail({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { role } = useStaffSession();
-  const { tenant } = useTenant();
+  const { tenant, exitSupportMode } = useTenant();
 
   const currentTab = searchParams?.get('tab');
   const resolvedLogo = logoUrl !== undefined ? logoUrl : tenant?.logoUrl;
@@ -136,6 +136,9 @@ export function AppShellRail({
               <Link
                 key={item.id}
                 href={item.href}
+                onClick={() => {
+                  if (item.id === 'agency') exitSupportMode();
+                }}
                 prefetch={true}
                 aria-current={active ? 'page' : undefined}
                 title={item.label}

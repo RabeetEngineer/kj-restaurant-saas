@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { createServerClient } from '@supabase/ssr';
+import { authenticateApiRequest } from '@/features/auth/server';
+import { isUuidString } from '@/features/auth/rbac';
 
 const ALLOWED_ROLES = ['super_admin', 'owner', 'cashier', 'kitchen'] as const;
 type AllowedRole = (typeof ALLOWED_ROLES)[number];
@@ -13,28 +13,50 @@ interface CreateStaffBody {
   restaurantId?: string;
 }
 
+interface PatchStaffBody {
+  staffId?: string;
+  restaurantId?: string;
+  isActive?: boolean;
+}
+
+export async function GET(request: NextRequest) {
+  const requestedRestaurantId =
+    request.nextUrl.searchParams.get('restaurantId')?.trim() || null;
+
+  const auth = await authenticateApiRequest(request, {
+    allowedRoles: ['owner', 'super_admin'],
+    targetRestaurantId: requestedRestaurantId,
+  });
+  if (!auth.ok) return auth.response;
+
+  const targetRestaurantId = auth.effectiveRestaurantId;
+  if (!targetRestaurantId || !isUuidString(targetRestaurantId)) {
+    return NextResponse.json(
+      { error: 'A valid restaurantId UUID is required.' },
+      { status: 400 }
+    );
+  }
+
+  const db = auth.supabaseAdmin ?? auth.userClient;
+  const { data, error } = await db
+    .from('staff_users')
+    .select('id, auth_user_id, restaurant_id, full_name, email, role, is_active, created_at')
+    .eq('restaurant_id', targetRestaurantId)
+    .neq('role', 'super_admin')
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  const visibleStaff = (data || []).filter(
+    (row) => (row.role || '').toLowerCase() !== 'super_admin'
+  );
+
+  return NextResponse.json({ staff: visibleStaff }, { status: 200 });
+}
+
 export async function POST(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const supabaseAdminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return NextResponse.json(
-      { error: 'Supabase client environment variables are missing.' },
-      { status: 500 }
-    );
-  }
-
-  if (!supabaseAdminKey) {
-    return NextResponse.json(
-      {
-        error:
-          'Server is missing SUPABASE_SERVICE_ROLE_KEY. Add it to .env.local (never NEXT_PUBLIC_) to create staff accounts without email rate limits.',
-      },
-      { status: 500 }
-    );
-  }
-
   let body: CreateStaffBody;
   try {
     body = (await request.json()) as CreateStaffBody;
@@ -47,6 +69,13 @@ export async function POST(request: NextRequest) {
   const password = body.password || '';
   const role = (body.role || '').trim().toLowerCase() as AllowedRole;
   const restaurantId = (body.restaurantId || '').trim();
+
+  const auth = await authenticateApiRequest(request, {
+    allowedRoles: ['owner', 'super_admin'],
+    targetRestaurantId: restaurantId || null,
+    requireAdminClient: true,
+  });
+  if (!auth.ok) return auth.response;
 
   if (!fullName || !email || !password || !restaurantId) {
     return NextResponse.json(
@@ -69,86 +98,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Authenticate caller from cookie session OR Authorization Bearer token
-  const authHeader = request.headers.get('authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ')
-    ? authHeader.slice(7).trim()
-    : null;
-
-  let callerAuthUserId: string | null = null;
-
-  if (bearerToken) {
-    const tokenClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await tokenClient.auth.getUser(bearerToken);
-    if (!error && data.user) {
-      callerAuthUserId = data.user.id;
-    }
-  }
-
-  if (!callerAuthUserId) {
-    const cookieClient = createServerClient(supabaseUrl, supabaseAnonKey, {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll() {
-          // Read-only inside route handler verification
-        },
-      },
-    });
-    const { data, error } = await cookieClient.auth.getUser();
-    if (!error && data.user) {
-      callerAuthUserId = data.user.id;
-    }
-  }
-
-  if (!callerAuthUserId) {
-    return NextResponse.json({ error: 'Unauthorized: please sign in again.' }, { status: 401 });
-  }
-
-  const supabaseAdmin = createClient(supabaseUrl, supabaseAdminKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  // Verify caller has active owner or super_admin role
-  const { data: callerStaff, error: callerErr } = await supabaseAdmin
-    .from('staff_users')
-    .select('role, restaurant_id, is_active')
-    .eq('auth_user_id', callerAuthUserId)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  if (callerErr || !callerStaff) {
+  if (auth.staff.role === 'owner' && role === 'super_admin') {
     return NextResponse.json(
-      { error: 'Forbidden: active staff profile not found.' },
+      { error: 'Forbidden: only super_admin can assign super_admin role.' },
       { status: 403 }
     );
   }
 
-  const callerRole = (callerStaff.role || '').toLowerCase();
-  if (callerRole !== 'owner' && callerRole !== 'super_admin') {
-    return NextResponse.json(
-      { error: 'Forbidden: only owner or super_admin can create staff accounts.' },
-      { status: 403 }
-    );
-  }
+  const effectiveRestaurantId =
+    auth.staff.role === 'owner' ? auth.staff.restaurant_id! : restaurantId;
 
-  if (callerRole === 'owner') {
-    if (callerStaff.restaurant_id !== restaurantId) {
-      return NextResponse.json(
-        { error: 'Forbidden: owners can only create staff for their own restaurant.' },
-        { status: 403 }
-      );
-    }
-    if (role === 'super_admin') {
-      return NextResponse.json(
-        { error: 'Forbidden: only super_admin can assign super_admin role.' },
-        { status: 403 }
-      );
-    }
-  }
+  const supabaseAdmin = auth.supabaseAdmin!;
 
   // Create Auth user with email_confirm: true to bypass email rate limits
   const { data: createdAuth, error: createAuthErr } =
@@ -156,6 +116,7 @@ export async function POST(request: NextRequest) {
       email,
       password,
       email_confirm: true,
+      user_metadata: { full_name: fullName },
     });
 
   if (createAuthErr || !createdAuth.user) {
@@ -169,13 +130,13 @@ export async function POST(request: NextRequest) {
     .from('staff_users')
     .insert({
       auth_user_id: createdAuth.user.id,
-      restaurant_id: restaurantId,
+      restaurant_id: effectiveRestaurantId,
       full_name: fullName,
       email,
       role,
       is_active: true,
     })
-    .select('*')
+    .select('id, auth_user_id, restaurant_id, full_name, email, role, is_active, created_at')
     .single();
 
   if (insErr) {
@@ -185,4 +146,91 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ staff: insertedStaff }, { status: 201 });
+}
+
+export async function PATCH(request: NextRequest) {
+  let body: PatchStaffBody;
+  try {
+    body = (await request.json()) as PatchStaffBody;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
+
+  const staffId = (body.staffId || '').trim();
+  const restaurantId = (body.restaurantId || '').trim() || null;
+
+  const auth = await authenticateApiRequest(request, {
+    allowedRoles: ['owner', 'super_admin'],
+    targetRestaurantId: restaurantId,
+  });
+  if (!auth.ok) return auth.response;
+
+  if (!isUuidString(staffId)) {
+    return NextResponse.json({ error: 'Valid staffId UUID is required.' }, { status: 400 });
+  }
+
+  if (typeof body.isActive !== 'boolean') {
+    return NextResponse.json({ error: 'Boolean isActive is required.' }, { status: 400 });
+  }
+
+  if (staffId === auth.staff.id) {
+    return NextResponse.json(
+      { error: 'Forbidden: you cannot suspend your own account.' },
+      { status: 403 }
+    );
+  }
+
+  const db = auth.supabaseAdmin ?? auth.userClient;
+  const { data: targetRow, error: findErr } = await db
+    .from('staff_users')
+    .select('id, restaurant_id, role')
+    .eq('id', staffId)
+    .maybeSingle();
+
+  if (findErr || !targetRow) {
+    return NextResponse.json({ error: 'Staff member not found.' }, { status: 404 });
+  }
+
+  if ((targetRow.role || '').toLowerCase() === 'super_admin') {
+    return NextResponse.json(
+      { error: 'Forbidden: super_admin accounts are permanently protected.' },
+      { status: 403 }
+    );
+  }
+
+  if (
+    auth.staff.role !== 'super_admin' &&
+    targetRow.restaurant_id !== auth.staff.restaurant_id
+  ) {
+    return NextResponse.json(
+      { error: 'Forbidden: cannot modify staff belonging to another restaurant.' },
+      { status: 403 }
+    );
+  }
+
+  if (
+    restaurantId &&
+    targetRow.restaurant_id &&
+    targetRow.restaurant_id !== restaurantId
+  ) {
+    return NextResponse.json(
+      { error: 'Forbidden: staff member does not belong to the specified restaurant.' },
+      { status: 403 }
+    );
+  }
+
+  const { data: updated, error: updErr } = await db
+    .from('staff_users')
+    .update({ is_active: body.isActive })
+    .eq('id', staffId)
+    .eq('restaurant_id', targetRow.restaurant_id)
+    .neq('role', 'super_admin')
+    .select('id, auth_user_id, restaurant_id, full_name, email, role, is_active, created_at')
+    .single();
+
+  if (updErr) {
+    return NextResponse.json({ error: updErr.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true, staff: updated }, { status: 200 });
 }

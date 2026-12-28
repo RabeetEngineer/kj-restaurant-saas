@@ -18,7 +18,7 @@ import { useStaffSession } from '@/features/auth';
 export function TopHeaderBar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { tenant } = useTenant();
+  const { tenant, exitSupportMode } = useTenant();
   const { activeKitchenCount, openBillsCount } = useOrders();
   const { role, signOut } = useStaffSession();
 
@@ -181,6 +181,7 @@ export function TopHeaderBar() {
             {canAgency && (
               <Link
                 href="/agency"
+                onClick={() => exitSupportMode()}
                 className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#103A2D] text-white hover:bg-[#176B52] transition-all"
               >
                 <ShieldCheck className="w-4 h-4" />

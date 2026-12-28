@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import { supabase, isSupabaseConfigured, DbStaffUser } from '@/shared/lib/supabase';
 import { SessionStatus, StaffRole, StaffSession } from './types';
+import { clearSupportTenantCookie } from './rbac';
 
 interface AuthResult {
   error: string | null;
@@ -180,18 +181,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch {
+      // Ignore network errors so local session & support cookie cleanup always complete
+    } finally {
+      clearSupportTenantCookie();
+      resolvedProfileRef.current = null;
+      inFlightProfileRef.current = null;
+      setRole(null);
+      setRestaurantId(null);
+      setStaffUserId(null);
+      setAuthUserId(null);
+      setFullName(null);
+      setEmail(null);
+      setStatus('unauthenticated');
     }
-    resolvedProfileRef.current = null;
-    inFlightProfileRef.current = null;
-    setRole(null);
-    setRestaurantId(null);
-    setStaffUserId(null);
-    setAuthUserId(null);
-    setFullName(null);
-    setEmail(null);
-    setStatus('unauthenticated');
   }, []);
 
   const resetPassword = useCallback(async (rawEmail: string): Promise<AuthResult> => {

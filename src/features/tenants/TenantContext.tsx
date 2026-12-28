@@ -18,7 +18,13 @@ import {
   sanitizeStorefrontTagline,
 } from '@/shared/lib/supabase';
 import { getContrastTextColor } from '@/shared/lib/color';
-import { useStaffSession } from '@/features/auth';
+import {
+  useStaffSession,
+  clearSupportTenantCookie,
+  readSupportTenantCookie,
+  resolveAuthorizedTenant,
+  writeSupportTenantCookie,
+} from '@/features/auth';
 
 interface PriceableItem {
   pricePKR: number;
@@ -42,6 +48,10 @@ interface TenantContextValue {
   dataSource: DataSourceMode;
   isLoading: boolean;
   error: string | null;
+  isSupportMode: boolean;
+  supportTenantId: string;
+  enterSupportMode: (idOrSlug: string) => void;
+  exitSupportMode: () => void;
   refetch: () => void;
   setTenantId: (id: string) => void;
   setTenantBySlug: (slug: string) => void;
@@ -97,6 +107,17 @@ const TenantContext = createContext<TenantContextValue | undefined>(undefined);
 
 function isUuid(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
+function extractPublicStorefrontSlug(pathname?: string | null): string | null {
+  if (!pathname || !pathname.startsWith('/m/')) return null;
+  const segment = pathname.split('/')[2] || '';
+  if (!segment) return null;
+  try {
+    return decodeURIComponent(segment).trim() || null;
+  } catch {
+    return segment.trim() || null;
+  }
 }
 
 function normalizeTenantConfig(
@@ -164,8 +185,23 @@ export function TenantProvider({
   initialSlug?: string;
 }) {
   const pathname = usePathname();
+  const isPublicStorefront = Boolean(pathname?.startsWith('/m/'));
+  const routeStorefrontSlug = useMemo(
+    () => extractPublicStorefrontSlug(pathname) || initialSlug || null,
+    [pathname, initialSlug]
+  );
+
   const [tenants, setTenants] = useState<TenantConfig[]>([]);
-  const [tenantId, setTenantIdState] = useState<string>(initialSlug || '');
+  const [publicSlugOverride, setPublicSlugOverride] = useState<string>(
+    initialSlug || ''
+  );
+  const [supportTenantId, setSupportTenantId] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    if (window.location.pathname.startsWith('/m/')) return '';
+    const param = new URLSearchParams(window.location.search).get('tenant')?.trim();
+    if (param) return param;
+    return readSupportTenantCookie();
+  });
   const [dataSource, setDataSource] = useState<DataSourceMode>('loading');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -175,19 +211,87 @@ export function TenantProvider({
 
   const refetch = useCallback(() => setReloadTick((n) => n + 1), []);
 
-  // C1: Sync ?tenant=<slug> query param on mount, navigation, and popstate
+  const enterSupportMode = useCallback(
+    (idOrSlug: string) => {
+      const clean = idOrSlug.trim();
+      if (!clean) return;
+
+      // Non-super-admin roles can never enter support mode
+      if (authStatus === 'authenticated' && authRole !== 'super_admin') {
+        clearSupportTenantCookie();
+        setSupportTenantId('');
+        return;
+      }
+
+      const matched = tenants.find((t) => t.id === clean || t.slug === clean);
+      const canonicalId = matched?.id || clean;
+
+      setSupportTenantId(canonicalId);
+      writeSupportTenantCookie(canonicalId);
+
+      // Update stale ?tenant= query param in URL bar so back/forward/refresh never reverts a tenant switch
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/m/')) {
+        const url = new URL(window.location.href);
+        const existingParam = url.searchParams.get('tenant');
+        if (existingParam && existingParam !== canonicalId) {
+          url.searchParams.set('tenant', canonicalId);
+          window.history.replaceState(window.history.state, '', url.toString());
+        }
+      }
+    },
+    [authStatus, authRole, tenants]
+  );
+
+  const exitSupportMode = useCallback(() => {
+    setSupportTenantId('');
+    clearSupportTenantCookie();
+  }, []);
+
+  // Sync support mode from URL query param or cookie without ever resetting it on navigation
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    if (authStatus === 'authenticated' && authRole !== 'super_admin') {
+      clearSupportTenantCookie();
+      setSupportTenantId('');
+      return;
+    }
+
+    if (authStatus === 'unauthenticated') {
+      clearSupportTenantCookie();
+      setSupportTenantId('');
+      return;
+    }
+
     const syncFromUrl = () => {
+      if (window.location.pathname.startsWith('/m/')) return;
       const param = new URLSearchParams(window.location.search).get('tenant')?.trim();
       if (param) {
-        setTenantIdState(param);
+        enterSupportMode(param);
+        return;
+      }
+      // Preserve active support tenant when navigating between /admin, /pos, /orders, /kitchen, /tables, /reservations
+      const fromCookie = readSupportTenantCookie();
+      if (fromCookie) {
+        setSupportTenantId((prev) => (prev === fromCookie ? prev : fromCookie));
       }
     };
+
     syncFromUrl();
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
-  }, [pathname]);
+  }, [pathname, authStatus, authRole, enterSupportMode]);
+
+  // Normalize slug-based supportTenantId to canonical UUID once tenants load
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || authRole !== 'super_admin') return;
+    if (!supportTenantId || isUuid(supportTenantId) || tenants.length === 0) return;
+    const match = tenants.find((t) => t.slug === supportTenantId);
+    if (match?.id) {
+      setSupportTenantId(match.id);
+      writeSupportTenantCookie(match.id);
+    }
+  }, [authStatus, authRole, supportTenantId, tenants]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -197,17 +301,50 @@ export function TenantProvider({
       return;
     }
 
+    // Public storefront loads strictly by its slug without waiting for staff auth
+    const activePublicSlug = isPublicStorefront
+      ? routeStorefrontSlug || publicSlugOverride || null
+      : null;
+
+    if (!activePublicSlug && authStatus === 'loading') {
+      setIsLoading(true);
+      return;
+    }
+
+    // Unauthenticated visitors on marketing / login pages need zero restaurant rows
+    if (!activePublicSlug && authStatus !== 'authenticated') {
+      setTenants([]);
+      setDataSource('supabase');
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
     const client = supabase;
     let cancelled = false;
+    const isScopedStaff =
+      !activePublicSlug && authStatus === 'authenticated' && authRole !== 'super_admin';
 
     const loadRestaurants = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        const { data, error: dbErr } = await client
-          .from('restaurants')
-          .select('*')
-          .order('created_at', { ascending: true });
+        let query = client.from('restaurants').select('*');
+        if (activePublicSlug) {
+          query = query.eq('slug', activePublicSlug);
+        } else if (isScopedStaff) {
+          if (!authRestaurantId) {
+            setTenants([]);
+            setDataSource('supabase');
+            setIsLoading(false);
+            return;
+          }
+          query = query.eq('id', authRestaurantId);
+        } else {
+          query = query.order('created_at', { ascending: true });
+        }
+
+        const { data, error: dbErr } = await query;
 
         if (cancelled) return;
         if (dbErr) {
@@ -232,14 +369,22 @@ export function TenantProvider({
 
     void loadRestaurants();
 
+    const channelSuffix = activePublicSlug
+      ? `slug-${activePublicSlug}`
+      : isScopedStaff && authRestaurantId
+      ? `id-${authRestaurantId}`
+      : 'all';
+
     const channel = client
-      .channel('realtime-restaurants')
+      .channel(`realtime-restaurants-${channelSuffix}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'restaurants' },
         (payload) => {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
             const updated = mapDbRestaurantToTenant(payload.new as DbRestaurant);
+            if (activePublicSlug && updated.slug !== activePublicSlug) return;
+            if (isScopedStaff && updated.id !== authRestaurantId) return;
             setTenants((prev) => {
               const exists = prev.some((t) => t.id === updated.id || t.slug === updated.slug);
               return exists
@@ -262,20 +407,44 @@ export function TenantProvider({
       cancelled = true;
       void client.removeChannel(channel);
     };
-  }, [reloadTick]);
+  }, [
+    isPublicStorefront,
+    routeStorefrontSlug,
+    publicSlugOverride,
+    authStatus,
+    authRole,
+    authRestaurantId,
+    reloadTick,
+  ]);
+
+  const activePublicStorefrontSlug = isPublicStorefront
+    ? routeStorefrontSlug || publicSlugOverride || null
+    : null;
 
   const tenant = useMemo(() => {
-    if (tenants.length === 0) return DEFAULT_TENANT_SHELL;
-    if (authStatus === 'authenticated' && authRole !== 'super_admin' && authRestaurantId) {
-      const scoped = tenants.find((t) => t.id === authRestaurantId);
-      if (scoped) return scoped;
-    }
-    if (tenantId) {
-      const match = tenants.find((t) => t.id === tenantId || t.slug === tenantId);
-      if (match) return match;
-    }
-    return tenants[0];
-  }, [tenants, tenantId, authStatus, authRole, authRestaurantId]);
+    const resolved = resolveAuthorizedTenant({
+      tenants,
+      role: authRole,
+      authStatus,
+      assignedRestaurantId: authRestaurantId,
+      supportTenantId,
+      publicStorefrontSlug: activePublicStorefrontSlug,
+    });
+    return resolved ?? DEFAULT_TENANT_SHELL;
+  }, [
+    tenants,
+    authRole,
+    authStatus,
+    authRestaurantId,
+    supportTenantId,
+    activePublicStorefrontSlug,
+  ]);
+
+  const isSupportMode =
+    authStatus === 'authenticated' &&
+    authRole === 'super_admin' &&
+    Boolean(supportTenantId) &&
+    !isPublicStorefront;
 
   // Sync dynamic CSS variables & WCAG contrast foregrounds to :root
   useEffect(() => {
@@ -304,28 +473,43 @@ export function TenantProvider({
 
   const clearToast = useCallback(() => setToast(null), []);
 
-  const setTenantId = useCallback((id: string) => {
-    setTenantIdState(id);
-  }, []);
+  const setTenantId = useCallback(
+    (id: string) => {
+      if (authStatus === 'authenticated' && authRole === 'super_admin') {
+        enterSupportMode(id);
+      }
+    },
+    [authStatus, authRole, enterSupportMode]
+  );
 
-  const setTenantBySlug = useCallback((slug: string) => {
-    setTenantIdState(slug);
-  }, []);
+  const setTenantBySlug = useCallback(
+    (slug: string) => {
+      if (isPublicStorefront) {
+        setPublicSlugOverride(slug);
+      } else if (authStatus === 'authenticated' && authRole === 'super_admin') {
+        enterSupportMode(slug);
+      }
+    },
+    [isPublicStorefront, authStatus, authRole, enterSupportMode]
+  );
 
-  const buildEnrichedFlags = useCallback((target: TenantConfig) => ({
-    enable_portions: Boolean(target.featureFlags.enable_portions),
-    enable_addons: Boolean(target.featureFlags.enable_addons),
-    enable_delivery: Boolean(target.featureFlags.enable_delivery),
-    enable_split_bill: Boolean(target.featureFlags.enable_split_bill),
-    dual_language_urdu: Boolean(target.featureFlags.dual_language_urdu),
-    menu_theme: target.menuTheme,
-    enable_table_qr: Boolean(target.enableTableQr),
-    enable_pos_kds: Boolean(target.enablePosKds),
-    city: target.city || '',
-    tagline: target.tagline || '',
-    waiters: Array.isArray(target.waiters) ? target.waiters : [],
-    saved_customers: Array.isArray(target.savedCustomers) ? target.savedCustomers : [],
-  }), []);
+  const buildEnrichedFlags = useCallback(
+    (target: TenantConfig) => ({
+      enable_portions: Boolean(target.featureFlags.enable_portions),
+      enable_addons: Boolean(target.featureFlags.enable_addons),
+      enable_delivery: Boolean(target.featureFlags.enable_delivery),
+      enable_split_bill: Boolean(target.featureFlags.enable_split_bill),
+      dual_language_urdu: Boolean(target.featureFlags.dual_language_urdu),
+      menu_theme: target.menuTheme,
+      enable_table_qr: Boolean(target.enableTableQr),
+      enable_pos_kds: Boolean(target.enablePosKds),
+      city: target.city || '',
+      tagline: target.tagline || '',
+      waiters: Array.isArray(target.waiters) ? target.waiters : [],
+      saved_customers: Array.isArray(target.savedCustomers) ? target.savedCustomers : [],
+    }),
+    []
+  );
 
   const syncTenantUpdateToSupabase = useCallback(
     async (
@@ -357,8 +541,6 @@ export function TenantProvider({
       }
       try {
         const enrichedFlags = buildEnrichedFlags(target);
-        // Only write verified live public.restaurants columns.
-        // menu_theme, enable_table_qr, enable_pos_kds, city & tagline are persisted inside feature_flags JSONB.
         const fullPatch: Record<string, unknown> = {
           name: target.name,
           slug: target.slug,
@@ -430,6 +612,15 @@ export function TenantProvider({
       const current = tenants.find((t) => t.id === targetId || t.slug === targetId);
       if (!current) return { ok: false, error: 'Restaurant not found.' };
 
+      if (
+        authRole !== 'super_admin' &&
+        !(authRole === 'owner' && current.id === authRestaurantId)
+      ) {
+        const message = 'Forbidden: you do not have permission to update this restaurant.';
+        triggerToast('Permission Denied', message, 'error');
+        return { ok: false, error: message };
+      }
+
       const merged: TenantConfig = {
         ...current,
         ...partial,
@@ -464,7 +655,6 @@ export function TenantProvider({
         prev.map((t) => (t.id === targetId || t.slug === targetId ? updated : t))
       );
 
-      // Compute targeted DB patch keys so single-toggle clicks never overwrite unrelated fields
       const patchKeys: Array<
         | 'name'
         | 'slug'
@@ -506,7 +696,7 @@ export function TenantProvider({
 
       return syncTenantUpdateToSupabase(updated, current, patchKeys);
     },
-    [tenants, syncTenantUpdateToSupabase]
+    [tenants, authRole, authRestaurantId, triggerToast, syncTenantUpdateToSupabase]
   );
 
   const toggleFeatureFlag = useCallback(
@@ -517,14 +707,14 @@ export function TenantProvider({
         ...current.featureFlags,
         [flag]: !current.featureFlags[flag],
       };
-      updateTenant(targetId, { featureFlags: nextFlags });
+      void updateTenant(targetId, { featureFlags: nextFlags });
     },
     [tenants, updateTenant]
   );
 
   const setMenuTheme = useCallback(
     (targetId: string, theme: MenuThemeId) => {
-      updateTenant(targetId, { menuTheme: theme, menu_theme: theme });
+      void updateTenant(targetId, { menuTheme: theme, menu_theme: theme });
     },
     [updateTenant]
   );
@@ -534,7 +724,7 @@ export function TenantProvider({
       const target = tenants.find((t) => t.id === targetId || t.slug === targetId);
       if (!target) return;
       const nextVal = !target.enableTableQr;
-      updateTenant(targetId, { enableTableQr: nextVal, enable_table_qr: nextVal });
+      void updateTenant(targetId, { enableTableQr: nextVal, enable_table_qr: nextVal });
     },
     [tenants, updateTenant]
   );
@@ -544,13 +734,19 @@ export function TenantProvider({
       const target = tenants.find((t) => t.id === targetId || t.slug === targetId);
       if (!target) return;
       const nextVal = !target.enablePosKds;
-      updateTenant(targetId, { enablePosKds: nextVal, enable_pos_kds: nextVal });
+      void updateTenant(targetId, { enablePosKds: nextVal, enable_pos_kds: nextVal });
     },
     [tenants, updateTenant]
   );
 
   const addTenant = useCallback(
     async (newTenant: TenantConfig): Promise<TenantMutationResult> => {
+      if (authRole !== 'super_admin') {
+        const message = 'Forbidden: only super_admin can create restaurants.';
+        triggerToast('Permission Denied', message, 'error');
+        return { ok: false, error: message };
+      }
+
       const normalized = normalizeTenantConfig(newTenant);
       const duplicate = tenants.some(
         (t) => t.slug.toLowerCase() === normalized.slug.toLowerCase()
@@ -621,11 +817,16 @@ export function TenantProvider({
         return { ok: false, error: message };
       }
     },
-    [tenants, triggerToast]
+    [authRole, tenants, triggerToast]
   );
 
   const deleteTenant = useCallback(
     async (targetId: string) => {
+      if (authRole !== 'super_admin') {
+        triggerToast('Permission Denied', 'Only super_admin can delete restaurants.', 'error');
+        return;
+      }
+
       const prevSnapshot = tenants;
       setTenants((prev) => prev.filter((t) => t.id !== targetId && t.slug !== targetId));
       if (supabase && isUuid(targetId)) {
@@ -639,9 +840,12 @@ export function TenantProvider({
           return;
         }
       }
+      if (supportTenantId === targetId) {
+        exitSupportMode();
+      }
       triggerToast('Restaurant Deleted', 'Tenant record removed from database.');
     },
-    [tenants, triggerToast]
+    [authRole, tenants, supportTenantId, exitSupportMode, triggerToast]
   );
 
   const getItemPrice = useCallback(
@@ -673,6 +877,10 @@ export function TenantProvider({
       dataSource,
       isLoading,
       error,
+      isSupportMode,
+      supportTenantId,
+      enterSupportMode,
+      exitSupportMode,
       refetch,
       setTenantId,
       setTenantBySlug,
@@ -695,6 +903,10 @@ export function TenantProvider({
       dataSource,
       isLoading,
       error,
+      isSupportMode,
+      supportTenantId,
+      enterSupportMode,
+      exitSupportMode,
       refetch,
       setTenantId,
       setTenantBySlug,

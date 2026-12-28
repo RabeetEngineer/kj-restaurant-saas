@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export const DEFAULT_BRAND_NAME = 'Karobar Jadeed';
 
@@ -8,8 +8,18 @@ export function getDisplayBrandName(tenantName?: string | null): string {
   return tenantName?.trim() || DEFAULT_BRAND_NAME;
 }
 
+export function getBrandMonogram(name?: string | null): string {
+  const cleaned = (name || '').trim();
+  if (!cleaned) return 'KJ';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return words[0].slice(0, 2).toUpperCase();
+}
+
 export interface BrandLogoProps {
-  /** Optional white-label tenant logo URL. Falls back to the KJ mark when absent or broken. */
+  /** Optional white-label tenant logo URL. Renders tenant monogram when absent or broken (KJ mark only for Karobar Jadeed). */
   logoUrl?: string | null;
   /** Optional white-label tenant display name. Defaults to "Karobar Jadeed". */
   tenantName?: string | null;
@@ -40,8 +50,13 @@ export function BrandLogo({
   className = '',
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const displayName = tenantName?.trim() || 'Karobar Jadeed';
+  useEffect(() => {
+    setImgFailed(false);
+  }, [logoUrl]);
+  const displayName = tenantName?.trim() || DEFAULT_BRAND_NAME;
+  const isAgencyBrand = displayName.toLowerCase() === DEFAULT_BRAND_NAME.toLowerCase();
   const showImage = Boolean(logoUrl && logoUrl.trim() && !imgFailed);
+  const monogram = getBrandMonogram(displayName);
   const sizing = SIZE_MAP[size];
 
   const primaryTextClass = tone === 'dark' ? 'text-white' : 'text-[#202C26] dark:text-[#F2F5F0]';
@@ -62,7 +77,7 @@ export function BrandLogo({
             onError={() => setImgFailed(true)}
           />
         </div>
-      ) : (
+      ) : isAgencyBrand ? (
         <div
           className={`${sizing.box} shrink-0 bg-white border border-[#E3E8DF] dark:border-[#25372E] p-0.5 flex items-center justify-center shadow-card overflow-hidden`}
         >
@@ -75,6 +90,17 @@ export function BrandLogo({
             decoding="async"
             className="w-full h-full object-contain"
           />
+        </div>
+      ) : (
+        <div
+          aria-label={displayName}
+          className={`${sizing.box} shrink-0 flex items-center justify-center font-extrabold tracking-tight shadow-card select-none ${
+            tone === 'dark'
+              ? 'bg-[#0F6B4E] text-white border border-[#248A6A]'
+              : 'bg-[#E6F1EB] dark:bg-[#173025] text-[#0F6B4E] dark:text-[#A7DEC4] border border-[#C5DDD1] dark:border-[#2C5542]'
+          }`}
+        >
+          {monogram}
         </div>
       )}
 

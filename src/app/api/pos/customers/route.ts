@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { createServerClient } from '@supabase/ssr';
+import { authenticateApiRequest } from '@/features/auth/server';
+import { isUuidString, SUPPORT_TENANT_COOKIE } from '@/features/auth/rbac';
 
-const ALLOWED_ROLES = ['cashier', 'owner', 'super_admin'] as const;
 const MAX_SAVED_CUSTOMERS = 100;
 
 interface CustomerPayload {
@@ -16,28 +15,75 @@ interface SaveCustomerBody {
   customer?: CustomerPayload;
 }
 
+function checkSupportTenantMismatch(
+  request: NextRequest,
+  role: string,
+  targetRestaurantId: string
+): NextResponse | null {
+  if (role !== 'super_admin') return null;
+  const supportCookie = request.cookies.get(SUPPORT_TENANT_COOKIE)?.value?.trim();
+  if (
+    supportCookie &&
+    isUuidString(supportCookie) &&
+    isUuidString(targetRestaurantId) &&
+    supportCookie !== targetRestaurantId
+  ) {
+    return NextResponse.json(
+      { error: 'Forbidden: target restaurant does not match active Agency Support Mode tenant.' },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+export async function GET(request: NextRequest) {
+  const requestedRestaurantId =
+    request.nextUrl.searchParams.get('restaurantId')?.trim() || null;
+
+  const auth = await authenticateApiRequest(request, {
+    allowedRoles: ['cashier', 'owner', 'super_admin'],
+    targetRestaurantId: requestedRestaurantId,
+  });
+  if (!auth.ok) return auth.response;
+
+  const restaurantId = auth.effectiveRestaurantId;
+  if (!restaurantId) {
+    return NextResponse.json(
+      { error: 'restaurantId is required.' },
+      { status: 400 }
+    );
+  }
+
+  const mismatch = checkSupportTenantMismatch(request, auth.staff.role, restaurantId);
+  if (mismatch) return mismatch;
+
+  const db = auth.supabaseAdmin ?? auth.userClient;
+  const { data: restaurantRow, error: readErr } = await db
+    .from('restaurants')
+    .select('feature_flags')
+    .eq('id', restaurantId)
+    .maybeSingle();
+
+  if (readErr || !restaurantRow) {
+    return NextResponse.json(
+      { error: readErr?.message || 'Restaurant not found.' },
+      { status: 404 }
+    );
+  }
+
+  const currentFlags =
+    restaurantRow.feature_flags && typeof restaurantRow.feature_flags === 'object'
+      ? (restaurantRow.feature_flags as Record<string, unknown>)
+      : {};
+
+  const savedCustomers = Array.isArray(currentFlags.saved_customers)
+    ? currentFlags.saved_customers
+    : [];
+
+  return NextResponse.json({ ok: true, savedCustomers }, { status: 200 });
+}
+
 async function handleSaveCustomer(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const supabaseAdminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return NextResponse.json(
-      { error: 'Supabase client environment variables are missing.' },
-      { status: 500 }
-    );
-  }
-
-  if (!supabaseAdminKey) {
-    return NextResponse.json(
-      {
-        error:
-          'Server is missing SUPABASE_SERVICE_ROLE_KEY. Add it to .env.local (never NEXT_PUBLIC_) to save POS customers securely.',
-      },
-      { status: 500 }
-    );
-  }
-
   let body: SaveCustomerBody;
   try {
     body = (await request.json()) as SaveCustomerBody;
@@ -51,6 +97,13 @@ async function handleSaveCustomer(request: NextRequest) {
   const phone = rawCustomer.phone?.trim() || undefined;
   const address = rawCustomer.address?.trim() || undefined;
 
+  const auth = await authenticateApiRequest(request, {
+    allowedRoles: ['cashier', 'owner', 'super_admin'],
+    targetRestaurantId: restaurantId || null,
+    requireAdminClient: true,
+  });
+  if (!auth.ok) return auth.response;
+
   if (!restaurantId || !name) {
     return NextResponse.json(
       { error: 'restaurantId and customer.name are required.' },
@@ -58,84 +111,18 @@ async function handleSaveCustomer(request: NextRequest) {
     );
   }
 
-  // Authenticate caller from Authorization Bearer token OR SSR cookies
-  const authHeader = request.headers.get('authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ')
-    ? authHeader.slice(7).trim()
-    : null;
+  const mismatch = checkSupportTenantMismatch(request, auth.staff.role, restaurantId);
+  if (mismatch) return mismatch;
 
-  let callerAuthUserId: string | null = null;
-
-  if (bearerToken) {
-    const tokenClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await tokenClient.auth.getUser(bearerToken);
-    if (!error && data.user) {
-      callerAuthUserId = data.user.id;
-    }
-  }
-
-  if (!callerAuthUserId) {
-    const cookieClient = createServerClient(supabaseUrl, supabaseAnonKey, {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll() {
-          // Read-only inside route handler verification
-        },
-      },
-    });
-    const { data, error } = await cookieClient.auth.getUser();
-    if (!error && data.user) {
-      callerAuthUserId = data.user.id;
-    }
-  }
-
-  if (!callerAuthUserId) {
-    return NextResponse.json({ error: 'Unauthorized: please sign in again.' }, { status: 401 });
-  }
-
-  const supabaseAdmin = createClient(supabaseUrl, supabaseAdminKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  // Verify caller is an active staff member with cashier, owner, or super_admin role for this restaurant
-  const { data: callerStaff, error: callerErr } = await supabaseAdmin
-    .from('staff_users')
-    .select('role, restaurant_id, is_active')
-    .eq('auth_user_id', callerAuthUserId)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  if (callerErr || !callerStaff) {
-    return NextResponse.json(
-      { error: 'Forbidden: active staff profile not found.' },
-      { status: 403 }
-    );
-  }
-
-  const callerRole = (callerStaff.role || '').toLowerCase();
-  if (!ALLOWED_ROLES.includes(callerRole as (typeof ALLOWED_ROLES)[number])) {
-    return NextResponse.json(
-      { error: 'Forbidden: role cannot manage POS customers.' },
-      { status: 403 }
-    );
-  }
-
-  if (callerRole !== 'super_admin' && callerStaff.restaurant_id !== restaurantId) {
-    return NextResponse.json(
-      { error: 'Forbidden: cannot update customers for another restaurant.' },
-      { status: 403 }
-    );
-  }
+  const effectiveRestaurantId =
+    auth.staff.role === 'super_admin' ? restaurantId : auth.staff.restaurant_id!;
+  const supabaseAdmin = auth.supabaseAdmin!;
 
   // Read ONLY feature_flags so branding, tax, currency, and other columns are never touched
   const { data: restaurantRow, error: readErr } = await supabaseAdmin
     .from('restaurants')
     .select('feature_flags')
-    .eq('id', restaurantId)
+    .eq('id', effectiveRestaurantId)
     .maybeSingle();
 
   if (readErr || !restaurantRow) {
@@ -179,7 +166,7 @@ async function handleSaveCustomer(request: NextRequest) {
   const { error: updErr } = await supabaseAdmin
     .from('restaurants')
     .update({ feature_flags: nextFlags })
-    .eq('id', restaurantId);
+    .eq('id', effectiveRestaurantId);
 
   if (updErr) {
     return NextResponse.json({ error: updErr.message }, { status: 400 });

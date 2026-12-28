@@ -16,7 +16,7 @@ export const WORKSPACE_NAV_TABS: TopTabItem[] = [
   { id: 'pos', label: 'POS', href: '/pos', allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { id: 'orders', label: 'Orders', href: '/orders', allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { id: 'kitchen', label: 'Kitchen', href: '/kitchen', allowedRoles: ['kitchen', 'owner', 'super_admin'] },
-  { id: 'reservations', label: 'Reservation', href: '/reservations', allowedRoles: ['owner', 'super_admin'] },
+  { id: 'reservations', label: 'Reservation', href: '/reservations', allowedRoles: ['cashier', 'owner', 'super_admin'] },
   { id: 'tables', label: 'Table', href: '/tables', allowedRoles: ['cashier', 'owner', 'super_admin'] },
 ];
 
@@ -84,7 +84,9 @@ function CenterNavTabsList({
 
 function CenterNavTabsWithTenant(props: CenterNavTabsProps) {
   const searchParams = useSearchParams();
-  const tenantSlug = searchParams?.get('tenant')?.trim() || '';
+  const { role } = useStaffSession();
+  const tenantSlug =
+    role === 'super_admin' ? searchParams?.get('tenant')?.trim() || '' : '';
   return <CenterNavTabsList {...props} tenantSlug={tenantSlug} />;
 }
 

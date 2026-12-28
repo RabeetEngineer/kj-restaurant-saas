@@ -12,7 +12,7 @@ interface RestaurantSuspendedGateProps {
 
 export function RestaurantSuspendedGate({ children }: RestaurantSuspendedGateProps) {
   const { role } = useStaffSession();
-  const { tenant } = useTenant();
+  const { tenant, exitSupportMode } = useTenant();
 
   if (!tenant.id || tenant.isActive) {
     return <>{children}</>;
@@ -33,6 +33,7 @@ export function RestaurantSuspendedGate({ children }: RestaurantSuspendedGatePro
           </span>
           <Link
             href="/agency"
+            onClick={() => exitSupportMode()}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-white border border-[#E7CFA2] text-[#7A541A] font-bold hover:bg-[#F7EFE1] transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
